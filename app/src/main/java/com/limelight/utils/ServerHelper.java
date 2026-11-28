@@ -145,6 +145,21 @@ public class ServerHelper {
             ComputerManagerService.ComputerManagerBinder managerBinder,
             boolean withVDisplay
     ) {
+        doStart(parent, app, computer, managerBinder, withVDisplay, false);
+    }
+
+    /**
+     * @param corner start straight in a corner (picture-in-picture), muted, over whatever the TV
+     *               shows next
+     */
+    public static void doStart(
+            Activity parent,
+            NvApp app,
+            ComputerDetails computer,
+            ComputerManagerService.ComputerManagerBinder managerBinder,
+            boolean withVDisplay,
+            boolean corner
+    ) {
         if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
             Toast.makeText(parent, parent.getString(R.string.pair_pc_offline), Toast.LENGTH_SHORT).show();
             return;
@@ -156,6 +171,9 @@ public class ServerHelper {
             RecentGames.recordPlayed(parent, computer.uuid, app.getAppId());
 
             Intent intent = createStartIntent(parent, app, computer, managerBinder, withVDisplay);
+            if (corner) {
+                intent.putExtra(com.limelight.Game.EXTRA_CORNER, true);
+            }
             parent.startActivity(intent);
         });
     }

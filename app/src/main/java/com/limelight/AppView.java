@@ -84,6 +84,7 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
     private final static int HIDE_APP_ID = 8;
     private final static int START_WITH_VDISPLAY = 20;
     private final static int GAME_SETTINGS_ID = 30;
+    private final static int PLAY_IN_CORNER_ID = 31;
     private final static int START_WITH_QUIT_VDISPLAY = 21;
 
     public final static String HIDDEN_APPS_PREF_FILENAME = "HiddenApps";
@@ -545,6 +546,12 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
             }
         }
 
+        // Straight into a small window in a corner, over whatever the TV shows next
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            menu.add(Menu.NONE, PLAY_IN_CORNER_ID, 2, getResources().getString(R.string.tuna_play_in_corner));
+        }
+
         // Only show the hide checkbox if this is not the currently running app or it's already hidden
         if (lastRunningAppId != selectedApp.app.getAppId() || selectedApp.isHidden) {
             MenuItem hideAppItem = menu.add(Menu.NONE, HIDE_APP_ID, 3, getResources().getString(R.string.applist_menu_hide_app));
@@ -582,6 +589,17 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         final AppObject app = (AppObject) appGridAdapter.getItem(info.position);
         int itemId = item.getItemId();
         switch (itemId) {
+            case PLAY_IN_CORNER_ID: {
+                Runnable go = () -> ServerHelper.doStart(AppView.this, app.app, computer, managerBinder, prefConfig.useVirtualDisplay, true);
+                if (lastRunningAppId != 0 && lastRunningAppId != app.app.getAppId()) {
+                    // Another game is running on the PC: it closes first, as with Start
+                    UiHelper.displayQuitConfirmationDialog(this, go, null);
+                } else {
+                    go.run();
+                }
+                return true;
+            }
+
             case GAME_SETTINGS_ID:
                 com.limelight.utils.GameProfiles.choose(this, computer.uuid, app.app.getAppId(), app.app.getAppName());
                 return true;

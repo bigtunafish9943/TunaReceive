@@ -88,6 +88,7 @@ Works with TunaStream; everything above needs TunaStream 1.0. Split-frame encodi
 - **Shrink to a corner.** *Shrink to a corner* in the quick menu keeps the stream playing in a small window while
   you use the TV for something else (pick a show, check a score); select it to bring it back full screen. The
   controller goes back to the TV meanwhile.
+- **Play in a corner, from the games list.** Press and hold a game, then *Play in a corner*: it starts straight in a small window, muted, so you can go on to another app without opening the game full screen first.
 - **Two shows at once.** TunaHome's *PC in a corner* starts a PC app straight into the corner, muted, so the TV's own
   app (Paramount+, say) keeps the sound; add the show you want as a website in TunaStream (Apps > *Add a website*)
   and it plays in the PC's browser, in the corner. *Sound on* / *Mute* is in the TV's picture-in-picture menu, and
