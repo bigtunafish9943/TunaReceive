@@ -264,10 +264,10 @@ public class UsbDriverService extends Service implements UsbDriverListener {
             // Start the controller
             if (!controller.start()) {
                 connection.close();
-                // TunaHome may still be letting go of it: try again in a moment, a few times
+                // TunaHome may still be letting go of it: try again in a moment, for up to 8 seconds
                 final String name = device.getDeviceName();
                 Integer left = retries.get(name);
-                left = left == null ? 4 : left - 1;
+                left = left == null ? 10 : left - 1;
                 if (left > 0 && Xbox360Controller.canClaimDevice(device)) {
                     retries.put(name, left);
                     handler.postDelayed(() -> {
