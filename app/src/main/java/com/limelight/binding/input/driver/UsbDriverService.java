@@ -48,6 +48,18 @@ public class UsbDriverService extends Service implements UsbDriverListener {
     private UsbDriverStateListener stateListener;
     private int nextDeviceId;
 
+    // TunaHome reads a controller in its Xbox mode (8BitDo's adapter started with Home alone) for
+    // the rest of the TV, which has no driver for it. A game asks it to let go, reads the
+    // controller itself (and rumbles it), and hands it back when done.
+    private static final String TUNAHOME = "com.tunastream.home";
+    private static final String TUNAHOME_LET_GO = "com.tunastream.home.CONTROLLER_LET_GO";
+    private static final String TUNAHOME_TAKE_BACK = "com.tunastream.home.CONTROLLER_TAKE_BACK";
+    private final Handler handler = new Handler(android.os.Looper.getMainLooper());
+    private boolean borrowedFromTunaHome;
+    // Tries left per device when it couldn't be taken (TunaHome still letting go of it)
+    private final java.util.Map<String, Integer> retries = new java.util.HashMap<>();
+    private final Runnable enumerate = this::enumerateDevices;
+
     @Override
     public void reportControllerState(int controllerId, int buttonFlags, float leftStickX, float leftStickY,
                                       float rightStickX, float rightStickY, float leftTrigger, float rightTrigger) {
@@ -252,8 +264,21 @@ public class UsbDriverService extends Service implements UsbDriverListener {
             // Start the controller
             if (!controller.start()) {
                 connection.close();
+                // TunaHome may still be letting go of it: try again in a moment, a few times
+                final String name = device.getDeviceName();
+                Integer left = retries.get(name);
+                left = left == null ? 4 : left - 1;
+                if (left > 0 && Xbox360Controller.canClaimDevice(device)) {
+                    retries.put(name, left);
+                    handler.postDelayed(() -> {
+                        if (started && wantDevice(device)) {
+                            handleUsbDeviceState(device);
+                        }
+                    }, 800);
+                }
                 return;
             }
+            retries.remove(device.getDeviceName());
 
             // Add this controller to the list
             controllers.add(controller);
@@ -360,6 +385,28 @@ public class UsbDriverService extends Service implements UsbDriverListener {
             registerReceiver(receiver, filter);
         }
 
+        // A controller TunaHome is reading for the rest of the TV: ask it to let go first
+        boolean xboxMode = false;
+        for (UsbDevice dev : usbManager.getDeviceList().values()) {
+            if (Xbox360Controller.canClaimDevice(dev) && wantDevice(dev)) {
+                xboxMode = true;
+            }
+        }
+        // (sent whether or not TunaHome is installed: TunaReceive isn't allowed to look, and the
+        // wait is short)
+        if (xboxMode) {
+            sendBroadcast(new Intent(TUNAHOME_LET_GO).setPackage(TUNAHOME));
+            borrowedFromTunaHome = true;
+            handler.postDelayed(enumerate, 700);
+        } else {
+            enumerateDevices();
+        }
+    }
+
+    private void enumerateDevices() {
+        if (!started) {
+            return;
+        }
         // Enumerate existing devices
         for (UsbDevice dev : usbManager.getDeviceList().values()) {
             if (wantDevice(dev)) {
@@ -375,6 +422,8 @@ public class UsbDriverService extends Service implements UsbDriverListener {
         }
 
         started = false;
+        handler.removeCallbacksAndMessages(null);
+        retries.clear();
 
         // Stop the attachment receiver
         unregisterReceiver(receiver);
@@ -385,6 +434,12 @@ public class UsbDriverService extends Service implements UsbDriverListener {
             controllers.remove(0).stop();
         }
         claimedNames.clear();
+
+        // Back to TunaHome, so the controller works everywhere again
+        if (borrowedFromTunaHome) {
+            borrowedFromTunaHome = false;
+            sendBroadcast(new Intent(TUNAHOME_TAKE_BACK).setPackage(TUNAHOME));
+        }
     }
 
     @Override
