@@ -528,4 +528,6 @@
     <string name="tuna_adapter_mended">Dein 8BitDo-Adapter hatte keinen Treiber mehr. Behoben: Der Controller funktioniert wieder.</string>
     <string name="tuna_adapter_unplug">Dein 8BitDo-Adapter funktioniert nicht: Zieh ihn einmal vom Fernseher ab und steck ihn wieder ein.</string>
     <string name="tuna_play_in_corner">In einer Ecke spielen</string>
+    <string name="tuna_rumble_ready">Controller bereit, mit Vibration</string>
+    <string name="tuna_rumble_not_taken">Der Controller funktioniert, diesmal aber ohne Vibration: TunaHome hat ihn nicht freigegeben. Aktualisiere TunaHome oder starte das Spiel neu.</string>
 </resources>

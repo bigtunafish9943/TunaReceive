@@ -543,4 +543,6 @@
     <string name="tuna_adapter_mended">Your 8BitDo adapter had been left without a driver. It\'s fixed: the controller works again.</string>
     <string name="tuna_adapter_unplug">Your 8BitDo adapter isn\'t working: unplug it from the TV and plug it back in once.</string>
     <string name="tuna_play_in_corner">Play in a corner</string>
+    <string name="tuna_rumble_ready">Controller ready, with rumble</string>
+    <string name="tuna_rumble_not_taken">The controller works, but without rumble this time: TunaHome didn\'t let go of it. Update TunaHome, or start the game again.</string>
 </resources>

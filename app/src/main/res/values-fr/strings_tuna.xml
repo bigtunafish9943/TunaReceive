@@ -531,4 +531,6 @@
     <string name="tuna_adapter_mended">Votre adaptateur 8BitDo était resté sans pilote. C\'est réparé : la manette fonctionne à nouveau.</string>
     <string name="tuna_adapter_unplug">Votre adaptateur 8BitDo ne fonctionne pas : débranchez-le de la TV et rebranchez-le une fois.</string>
     <string name="tuna_play_in_corner">Jouer dans un coin</string>
+    <string name="tuna_rumble_ready">Manette prête, avec vibrations</string>
+    <string name="tuna_rumble_not_taken">La manette fonctionne, mais sans vibrations cette fois : TunaHome ne l\'a pas libérée. Mets TunaHome à jour ou relance le jeu.</string>
 </resources>

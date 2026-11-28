@@ -275,10 +275,18 @@ public class UsbDriverService extends Service implements UsbDriverListener {
                             handleUsbDeviceState(device);
                         }
                     }, 800);
+                } else if (claimForRumble && Xbox360Controller.canClaimDevice(device)) {
+                    // Out of tries in a game: it still works (through TunaHome), just without rumble
+                    LimeLog.warning("Couldn't take the Xbox-mode controller for the game: no rumble");
+                    Toast.makeText(this, R.string.tuna_rumble_not_taken, Toast.LENGTH_LONG).show();
                 }
                 return;
             }
             retries.remove(device.getDeviceName());
+            // In a game: say the controller is TunaReceive's, with rumble
+            if (claimForRumble && (Xbox360Controller.canClaimDevice(device) || EightBitDoController.canClaimDevice(device))) {
+                Toast.makeText(this, R.string.tuna_rumble_ready, Toast.LENGTH_SHORT).show();
+            }
 
             // Add this controller to the list
             controllers.add(controller);

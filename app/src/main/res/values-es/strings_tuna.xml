@@ -531,4 +531,6 @@
     <string name="tuna_adapter_mended">Tu adaptador 8BitDo se había quedado sin controlador. Ya está arreglado: el mando vuelve a funcionar.</string>
     <string name="tuna_adapter_unplug">Tu adaptador 8BitDo no funciona: desconéctalo de la TV y vuelve a conectarlo una vez.</string>
     <string name="tuna_play_in_corner">Jugar en una esquina</string>
+    <string name="tuna_rumble_ready">Mando listo, con vibración</string>
+    <string name="tuna_rumble_not_taken">El mando funciona, pero esta vez sin vibración: TunaHome no lo soltó. Actualiza TunaHome o vuelve a iniciar el juego.</string>
 </resources>
