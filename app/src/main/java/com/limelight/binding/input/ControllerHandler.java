@@ -3138,6 +3138,24 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             }
         }
 
+        // Holding Start for most of a second turns the controller into a mouse and back, as it
+        // does for Bluetooth controllers (for a pop-up on the PC that needs clicking)
+        if (prefConfig.mouseEmulation) {
+            boolean start = (buttonFlags & ControllerPacket.PLAY_FLAG) != 0;
+            if (start) {
+                if (context.usbStartDownTime == 0) {
+                    context.usbStartDownTime = SystemClock.uptimeMillis();
+                }
+            } else if (context.usbStartDownTime != 0) {
+                long held = SystemClock.uptimeMillis() - context.usbStartDownTime;
+                context.usbStartDownTime = 0;
+                if (held > START_DOWN_TIME_MOUSE_MODE_MS) {
+                    final GenericControllerContext mouseContext = context;
+                    activityContext.runOnUiThread(mouseContext::toggleMouseEmulation);
+                }
+            }
+        }
+
         context.inputMap = buttonFlags;
 
         sendControllerInputPacket(context);
@@ -3241,6 +3259,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         public short leftStickY = 0x0000;
 
         public boolean mouseEmulationActive;
+        // When Start went down on a controller TunaReceive reads over USB (0 = it's up)
+        public long usbStartDownTime = 0;
         public boolean mouseEmulationXDown = false;
         public int mouseEmulationPixelMultiplier = 1;
 
@@ -3288,7 +3308,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         public void toggleMouseEmulation() {
             mainThreadHandler.removeCallbacks(mouseEmulationRunnable);
             mouseEmulationActive = !mouseEmulationActive;
-            Toast.makeText(activityContext, "Mouse emulation is: " + (mouseEmulationActive ? "ON" : "OFF"), Toast.LENGTH_SHORT).show();
+            Toast.makeText(activityContext, mouseEmulationActive ? R.string.tuna_mouse_mode_on : R.string.tuna_mouse_mode_off,
+                    mouseEmulationActive ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
 
             if (mouseEmulationActive) {
                 mainThreadHandler.postDelayed(mouseEmulationRunnable, mouseEmulationReportPeriod);

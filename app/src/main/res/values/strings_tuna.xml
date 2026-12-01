@@ -545,4 +545,6 @@
     <string name="tuna_play_in_corner">Play in a corner</string>
     <string name="tuna_rumble_ready">Controller ready, with rumble</string>
     <string name="tuna_rumble_not_taken">The controller works, but without rumble this time: TunaHome didn\'t let go of it. Update TunaHome, or start the game again.</string>
+    <string name="tuna_mouse_mode_on">Mouse mode on. Left stick moves the pointer, A clicks, B right-clicks, the d-pad scrolls. Hold Start to go back to the game.</string>
+    <string name="tuna_mouse_mode_off">Mouse mode off: back to the game.</string>
 </resources>

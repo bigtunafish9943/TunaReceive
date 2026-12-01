@@ -533,4 +533,6 @@
     <string name="tuna_play_in_corner">Jouer dans un coin</string>
     <string name="tuna_rumble_ready">Manette prête, avec vibrations</string>
     <string name="tuna_rumble_not_taken">La manette fonctionne, mais sans vibrations cette fois : TunaHome ne l\'a pas libérée. Mets TunaHome à jour ou relance le jeu.</string>
+    <string name="tuna_mouse_mode_on">Mode souris activé. Le stick gauche déplace le pointeur, A clique, B clic droit, la croix fait défiler. Maintiens Start pour revenir au jeu.</string>
+    <string name="tuna_mouse_mode_off">Mode souris désactivé : retour au jeu.</string>
 </resources>

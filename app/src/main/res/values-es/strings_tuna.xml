@@ -533,4 +533,6 @@
     <string name="tuna_play_in_corner">Jugar en una esquina</string>
     <string name="tuna_rumble_ready">Mando listo, con vibración</string>
     <string name="tuna_rumble_not_taken">El mando funciona, pero esta vez sin vibración: TunaHome no lo soltó. Actualiza TunaHome o vuelve a iniciar el juego.</string>
+    <string name="tuna_mouse_mode_on">Modo ratón activado. El stick izquierdo mueve el puntero, A hace clic, B clic derecho, la cruceta desplaza. Mantén Start para volver al juego.</string>
+    <string name="tuna_mouse_mode_off">Modo ratón desactivado: de vuelta al juego.</string>
 </resources>

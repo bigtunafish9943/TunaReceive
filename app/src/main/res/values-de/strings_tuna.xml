@@ -530,4 +530,6 @@
     <string name="tuna_play_in_corner">In einer Ecke spielen</string>
     <string name="tuna_rumble_ready">Controller bereit, mit Vibration</string>
     <string name="tuna_rumble_not_taken">Der Controller funktioniert, diesmal aber ohne Vibration: TunaHome hat ihn nicht freigegeben. Aktualisiere TunaHome oder starte das Spiel neu.</string>
+    <string name="tuna_mouse_mode_on">Mausmodus an. Linker Stick bewegt den Zeiger, A klickt, B rechtsklickt, das Steuerkreuz scrollt. Start gedrückt halten, um zum Spiel zurückzukehren.</string>
+    <string name="tuna_mouse_mode_off">Mausmodus aus: zurück zum Spiel.</string>
 </resources>
