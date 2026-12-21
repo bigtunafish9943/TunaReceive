@@ -13,7 +13,9 @@ import com.limelight.nvstream.jni.MoonBridge;
 
 /**
  * 8BitDo Ultimate 2 Wireless through its 2.4G adapter, as it appears to Android (2dc8:6012, a
- * HID gamepad). Android reads its buttons but has no way to rumble it, so during a stream
+ * HID gamepad), and the 8BitDo Ultimate 2 (2dc8:6013), taken the same way: its reports are
+ * checked, and if they aren't in this layout it goes back to Android at once (working there,
+ * without rumble) and isn't taken again until it's plugged in again. Android reads its buttons but has no way to rumble it, so during a stream
  * TunaReceive takes the adapter over and reads and rumbles it itself.
  *
  * Report layout and rumble command follow SDL's HIDAPI 8BitDo driver (SDL_hidapi_8bitdo.c):
@@ -24,6 +26,20 @@ import com.limelight.nvstream.jni.MoonBridge;
 public class EightBitDoController extends AbstractController {
     private static final int VENDOR_8BITDO = 0x2dc8;
     private static final int PRODUCT_ULTIMATE2_WIRELESS = 0x6012;
+    private static final int PRODUCT_ULTIMATE2 = 0x6013;
+
+    /** The 8BitDo controllers taken this way. */
+    public static boolean isOurProduct(int vendorId, int productId) {
+        return vendorId == VENDOR_8BITDO && (productId == PRODUCT_ULTIMATE2_WIRELESS || productId == PRODUCT_ULTIMATE2);
+    }
+
+    /** Devices whose reports weren't in this layout: left to Android until plugged in again. */
+    public static final java.util.Set<String> rejected = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
+    /** A device that's plugged in again is given another chance. */
+    public static void forget(String deviceName) {
+        rejected.remove(deviceName);
+    }
     private static final int FIRMWARE_WITH_RUMBLE_REPORT_SIZE = 34;
 
     /** Size of the last input report seen, for Check my controller (0 = not seen yet). */
@@ -68,8 +84,8 @@ public class EightBitDoController extends AbstractController {
     private Thread rumbleThread;
 
     public static boolean canClaimDevice(UsbDevice device) {
-        return device.getVendorId() == VENDOR_8BITDO &&
-                device.getProductId() == PRODUCT_ULTIMATE2_WIRELESS &&
+        return isOurProduct(device.getVendorId(), device.getProductId()) &&
+                !rejected.contains(device.getDeviceName()) &&
                 device.getInterfaceCount() >= 1 &&
                 device.getInterface(0).getInterfaceClass() == UsbConstants.USB_CLASS_HID;
     }
@@ -95,11 +111,16 @@ public class EightBitDoController extends AbstractController {
     /** How many adapters TunaReceive is driving right now (AdapterDoctor leaves those alone). */
     public static final java.util.concurrent.atomic.AtomicInteger active = new java.util.concurrent.atomic.AtomicInteger();
 
-    /** Whether Android has the adapter as one of its own input devices (its driver is on it). */
+    /** Whether Android has any of these controllers as its own input device (its driver is on it). */
     public static boolean androidHasIt() {
+        return androidHasIt(PRODUCT_ULTIMATE2_WIRELESS) || androidHasIt(PRODUCT_ULTIMATE2);
+    }
+
+    /** Whether Android has this model as its own input device (each model on its own, as two can be plugged in). */
+    public static boolean androidHasIt(int productId) {
         for (int id : android.view.InputDevice.getDeviceIds()) {
             android.view.InputDevice dev = android.view.InputDevice.getDevice(id);
-            if (dev != null && dev.getVendorId() == VENDOR_8BITDO && dev.getProductId() == PRODUCT_ULTIMATE2_WIRELESS) {
+            if (dev != null && dev.getVendorId() == VENDOR_8BITDO && dev.getProductId() == productId) {
                 return true;
             }
         }
@@ -112,6 +133,10 @@ public class EightBitDoController extends AbstractController {
      * Closes the connection when done (on its own thread: it waits a moment for Android).
      */
     public static void giveBack(final UsbDeviceConnection connection, final int ifaceId) {
+        giveBack(connection, ifaceId, PRODUCT_ULTIMATE2_WIRELESS);
+    }
+
+    public static void giveBack(final UsbDeviceConnection connection, final int ifaceId, final int productId) {
         boolean connected = false;
         try {
             connected = com.limelight.nvstream.jni.MoonBridge.reconnectUsbKernelDriver(connection.getFileDescriptor(), ifaceId);
@@ -123,10 +148,10 @@ public class EightBitDoController extends AbstractController {
         new Thread(() -> {
             try {
                 long until = SystemClock.uptimeMillis() + 2500;
-                while (asked && !androidHasIt() && SystemClock.uptimeMillis() < until) {
+                while (asked && !androidHasIt(productId) && SystemClock.uptimeMillis() < until) {
                     Thread.sleep(250);
                 }
-                if (!androidHasIt()) {
+                if (!androidHasIt(productId)) {
                     boolean reset = false;
                     try {
                         reset = com.limelight.nvstream.jni.MoonBridge.resetUsbDevice(connection.getFileDescriptor());
@@ -193,6 +218,10 @@ public class EightBitDoController extends AbstractController {
         notifyDeviceAdded();
 
         byte[] buffer = new byte[64];
+        // Reports in this layout must turn up: a model whose reports differ goes back to Android
+        int reports = 0;
+        long firstReportAt = 0;
+        boolean layoutOk = false;
         while (!stopped && !Thread.currentThread().isInterrupted()) {
             long started = SystemClock.uptimeMillis();
             int res = connection.bulkTransfer(inEndpt, buffer, buffer.length, 3000);
@@ -211,6 +240,26 @@ public class EightBitDoController extends AbstractController {
                 LimeLog.info("8BitDo: " + res + "-byte reports, rumble " +
                         (rumbleSupported ? "available" : "needs controller firmware 1.03 or later"));
             }
+            if (!layoutOk) {
+                reports++;
+                if (reports == 1) {
+                    firstReportAt = SystemClock.uptimeMillis();
+                    LimeLog.info("8BitDo " + String.format("%04x", device.getProductId()) + ": first report " + hex(buffer, Math.min(res, 16)));
+                }
+                if (looksRight(buffer, res)) {
+                    layoutOk = true;
+                } else if (reports >= 40 && SystemClock.uptimeMillis() - firstReportAt > 5000) {
+                    // (Five seconds of reports and not one in this layout: a stick held over
+                    // when it starts can't cause this, one at rest is enough)
+                    LimeLog.warning("8BitDo " + String.format("%04x", device.getProductId()) +
+                            ": its reports aren't in the expected layout; giving it back to Android");
+                    rejected.add(device.getDeviceName());
+                    stop();
+                    break;
+                } else {
+                    continue;
+                }
+            }
             if (parse(buffer, res)) {
                 if (changedSinceSent()) {
                     reportInput();
@@ -218,6 +267,40 @@ public class EightBitDoController extends AbstractController {
                 parseMotionAndBattery(buffer, res);
             }
         }
+    }
+
+    private static String hex(byte[] b, int n) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            sb.append(String.format("%02x", b[i] & 0xff));
+        }
+        return sb.toString();
+    }
+
+    /**
+     * A report in the layout this reads: its report ID, enough bytes, and the sticks near the
+     * middle at rest (a controller at rest sends this first; a different layout almost never
+     * has all four stick bytes within reach of 0x7f).
+     */
+    private static boolean looksRight(byte[] r, int size) {
+        if (size < 10) {
+            return false;
+        }
+        int id = r[0] & 0xff;
+        if (id != 0x03 && id != 0x04 && id != 0x01) {
+            return false;
+        }
+        int hat = r[1] & 0xff;
+        if (hat > 0x0f) {
+            return false;
+        }
+        for (int i = 2; i <= 5; i++) {
+            int v = r[i] & 0xff;
+            if (v < 0x40 || v > 0xc0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean changedSinceSent() {
@@ -449,7 +532,7 @@ public class EightBitDoController extends AbstractController {
             // Give the adapter back to Android's own driver: letting go alone leaves it with
             // none, and the controller then works nowhere (not even TunaHome) until unplugged.
             // giveBack closes the connection once Android has it.
-            giveBack(connection, iface.getId());
+            giveBack(connection, iface.getId(), device.getProductId());
         } else {
             connection.close();
         }

@@ -49,6 +49,9 @@ public final class AdapterDoctor {
         main.postDelayed(() -> look(app), 3000);
     }
 
+    /** The 8BitDo models Android has run as a controller (seen while TunaReceive was open). */
+    private static final java.util.Set<Integer> androidRan = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
     private static void look(Context app) {
         if (busy || Game.instance != null || EightBitDoController.active.get() > 0) {
             return;
@@ -59,15 +62,23 @@ public final class AdapterDoctor {
         }
         UsbDevice adapter = null;
         try {
+            // Each 8BitDo on its own (two can be plugged in): one Android has no controller for
+            // Only a model Android has run before is mended: one Android never makes a controller
+            // of isn't reset over and over
             for (UsbDevice dev : usb.getDeviceList().values()) {
-                if (EightBitDoController.canClaimDevice(dev)) {
+                if (!EightBitDoController.isOurProduct(dev.getVendorId(), dev.getProductId())) {
+                    continue;
+                }
+                if (EightBitDoController.androidHasIt(dev.getProductId())) {
+                    androidRan.add(dev.getProductId());
+                } else if (androidRan.contains(dev.getProductId())) {
                     adapter = dev;
                 }
             }
         } catch (Exception e) {
             return;
         }
-        if (adapter == null || EightBitDoController.androidHasIt()) {
+        if (adapter == null) {
             return;
         }
         LimeLog.warning("8BitDo: the adapter is plugged in but Android has no controller for it; mending it");
@@ -123,10 +134,11 @@ public final class AdapterDoctor {
         }
         busy = true;
         // Asks for Android's driver, then resets the adapter if that doesn't take; closes it after
-        EightBitDoController.giveBack(connection, 0);
+        final int product = adapter.getProductId();
+        EightBitDoController.giveBack(connection, 0, product);
         main.postDelayed(() -> {
             busy = false;
-            if (EightBitDoController.androidHasIt()) {
+            if (EightBitDoController.androidHasIt(product)) {
                 LimeLog.info("8BitDo: adapter mended");
                 Toast.makeText(app, R.string.tuna_adapter_mended, Toast.LENGTH_LONG).show();
             } else {

@@ -136,6 +136,10 @@ public class UsbDriverService extends Service implements UsbDriverListener {
             // Initial attachment broadcast
             if (action.equals(UsbManager.ACTION_USB_DEVICE_ATTACHED)) {
                 final UsbDevice device = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+                // Plugged in again: an 8BitDo left to Android before gets another chance
+                if (device != null) {
+                    EightBitDoController.forget(device.getDeviceName());
+                }
 
                 // shouldClaimDevice() looks at the kernel's enumerated input
                 // devices to make its decision about whether to prompt to take
