@@ -106,7 +106,7 @@ public class UsbDriverService extends Service implements UsbDriverListener {
             // (at most 5 times a minute: an adapter that keeps failing isn't hammered)
             if (still != null && ++retakes <= 5) {
                 LimeLog.warning("USB controller lost while still plugged in; taking it again");
-                if (Xbox360Controller.canClaimDevice(still)) {
+                if (Xbox360Controller.canClaimDevice(still) || EightBitDoController.canClaimDevice(still)) {
                     sendBroadcast(new Intent(TUNAHOME_LET_GO).setPackage(TUNAHOME));
                     borrowedFromTunaHome = true;
                 }
@@ -423,7 +423,8 @@ public class UsbDriverService extends Service implements UsbDriverListener {
         // A controller TunaHome is reading for the rest of the TV: ask it to let go first
         boolean xboxMode = false;
         for (UsbDevice dev : usbManager.getDeviceList().values()) {
-            if (Xbox360Controller.canClaimDevice(dev) && wantDevice(dev)) {
+            // (an 8BitDo in its own mode too: TunaHome runs it when Android doesn't)
+            if ((Xbox360Controller.canClaimDevice(dev) || EightBitDoController.canClaimDevice(dev)) && wantDevice(dev)) {
                 xboxMode = true;
             }
         }

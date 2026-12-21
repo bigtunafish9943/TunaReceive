@@ -151,7 +151,10 @@ public class EightBitDoController extends AbstractController {
                 while (asked && !androidHasIt(productId) && SystemClock.uptimeMillis() < until) {
                     Thread.sleep(250);
                 }
-                if (!androidHasIt(productId)) {
+                // (Only the Ultimate 2 Wireless: Android runs it, and a reset brings it back. The
+                // Ultimate 2 isn't made a controller by Android at all; TunaHome runs it instead,
+                // so there's nothing to bring back)
+                if (productId == PRODUCT_ULTIMATE2_WIRELESS && !androidHasIt(productId)) {
                     boolean reset = false;
                     try {
                         reset = com.limelight.nvstream.jni.MoonBridge.resetUsbDevice(connection.getFileDescriptor());
