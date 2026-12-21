@@ -169,8 +169,19 @@ public class Xbox360Controller extends AbstractXboxController {
         int res = connection.bulkTransfer(outEndpt, data, data.length, 100);
         if (res != data.length) {
             LimeLog.warning("Rumble transfer failed: "+res);
+            // Rumble no longer reaching the controller: started again (it's taken again at
+            // once while it's still plugged in), rather than a game going on without rumble
+            if (++rumbleFailures >= 5) {
+                rumbleFailures = 0;
+                LimeLog.warning("Rumble keeps failing; starting the controller again");
+                stop();
+            }
+        } else {
+            rumbleFailures = 0;
         }
     }
+
+    private int rumbleFailures;
 
     @Override
     public void rumbleTriggers(short leftTrigger, short rightTrigger) {

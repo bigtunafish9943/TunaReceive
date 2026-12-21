@@ -59,6 +59,8 @@ public class UsbDriverService extends Service implements UsbDriverListener {
     // Tries left per device when it couldn't be taken (TunaHome still letting go of it)
     private final java.util.Map<String, Integer> retries = new java.util.HashMap<>();
     private final Runnable enumerate = this::enumerateDevices;
+    private long retakeWindowStart;
+    private int retakes;
 
     @Override
     public void reportControllerState(int controllerId, int buttonFlags, float leftStickX, float leftStickY,
@@ -89,7 +91,28 @@ public class UsbDriverService extends Service implements UsbDriverListener {
     public void deviceRemoved(AbstractController controller) {
         // Remove the the controller from our list (if not removed already)
         controllers.remove(controller);
-        claimedNames.remove(controller);
+        String lostName = claimedNames.remove(controller);
+
+        // Lost in a game while it's still plugged in (an I/O error, rumble no longer reaching
+        // it): taken again at once, so the game keeps its controller and its rumble. TunaHome is
+        // asked to let go again first, in case it noticed the controller free meanwhile.
+        if (started && lostName != null && usbManager != null) {
+            UsbDevice still = usbManager.getDeviceList().get(lostName);
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - retakeWindowStart > 60_000) {
+                retakeWindowStart = now;
+                retakes = 0;
+            }
+            // (at most 5 times a minute: an adapter that keeps failing isn't hammered)
+            if (still != null && ++retakes <= 5) {
+                LimeLog.warning("USB controller lost while still plugged in; taking it again");
+                if (Xbox360Controller.canClaimDevice(still)) {
+                    sendBroadcast(new Intent(TUNAHOME_LET_GO).setPackage(TUNAHOME));
+                    borrowedFromTunaHome = true;
+                }
+                handler.postDelayed(enumerate, 1000);
+            }
+        }
 
         // Call through to the client's listener
         if (listener != null) {
