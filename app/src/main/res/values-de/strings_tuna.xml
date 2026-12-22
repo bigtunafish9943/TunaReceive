@@ -153,7 +153,6 @@
     <!-- Setup -->
     <string name="setup_progress">Schritt %1$d von %2$d</string>
     <string name="setup_recommended">Empfohlen</string>
-    <string name="setup_back_hint">Drücke Zurück, um eine frühere Antwort zu ändern.</string>
 
     <string name="setup_screen_title">Wie groß ist das Bild?</string>
     <string name="setup_screen_body">Richten wir TunaReceive für diesen Fernseher ein. Das dauert eine Minute, und du kannst später alles in den Einstellungen ändern.\n\nTunaStream gibt jedem Stream einen eigenen Bildschirm am PC in genau dieser Größe.</string>
@@ -322,7 +321,6 @@
     <string name="shortcut_stats_summary">%1$s zeigt oder verbirgt Auflösung, Bildrate, Verzögerung und WLAN</string>
     <string name="shortcut_quit_title">Stream beenden</string>
     <string name="shortcut_quit_summary">%1$s verlässt das Spiel (es läuft auf dem PC weiter)</string>
-    <string name="shortcut_taken">%1$s wird schon für %2$s genutzt. Ändere zuerst das.</string>
     <string name="shortcut_off">Aus</string>
     <string name="shortcut_home_hold">Home halten</string>
     <string name="button_view">Ansicht</string>

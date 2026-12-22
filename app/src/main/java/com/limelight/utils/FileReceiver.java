@@ -134,7 +134,7 @@ public final class FileReceiver {
                 return;
             }
             activity.runOnUiThread(() -> {
-                if (activity.isFinishing()) {
+                if (activity.isFinishing() || activity.isDestroyed()) {
                     return;
                 }
                 if (error != null) {

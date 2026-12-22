@@ -215,7 +215,7 @@ public final class ReceiverBackup {
                 message = R.string.backup_failed;
             }
             final int shown = message;
-            a.runOnUiThread(() -> UiHelper.styleDialog(new AlertDialog.Builder(a)
+            UiHelper.ifStillOpen(a, () -> UiHelper.styleDialog(new AlertDialog.Builder(a)
                     .setTitle(R.string.backup_title)
                     .setMessage(shown)
                     .setPositiveButton(android.R.string.ok, null)
@@ -238,7 +238,7 @@ public final class ReceiverBackup {
             }
             final JSONArray backups = list;
             final int failed = error;
-            a.runOnUiThread(() -> {
+            UiHelper.ifStillOpen(a, () -> {
                 if (failed != 0 || backups == null || backups.length() == 0) {
                     UiHelper.styleDialog(new AlertDialog.Builder(a)
                             .setTitle(R.string.restore_title)
@@ -270,7 +270,7 @@ public final class ReceiverBackup {
                     try {
                         JSONObject backup = new JSONObject(http(a, computer, uniqueId).getTunaBackup(name));
                         restore(a, backup);
-                        a.runOnUiThread(() -> UiHelper.styleDialog(new AlertDialog.Builder(a)
+                        UiHelper.ifStillOpen(a, () -> UiHelper.styleDialog(new AlertDialog.Builder(a)
                                 .setTitle(R.string.restore_title)
                                 .setMessage(R.string.restore_done)
                                 .setCancelable(false)
@@ -282,7 +282,7 @@ public final class ReceiverBackup {
                                 .show()));
                     } catch (Exception e) {
                         LimeLog.warning("Restore failed: " + e);
-                        a.runOnUiThread(() -> UiHelper.styleDialog(new AlertDialog.Builder(a)
+                        UiHelper.ifStillOpen(a, () -> UiHelper.styleDialog(new AlertDialog.Builder(a)
                                 .setTitle(R.string.restore_title)
                                 .setMessage(R.string.restore_failed)
                                 .setPositiveButton(android.R.string.ok, null)

@@ -174,7 +174,7 @@ public final class TunaUpdater {
             final String failure = error;
             new Handler(Looper.getMainLooper()).post(() -> {
                 busy = false;
-                if (activity.isFinishing()) {
+                if (activity.isFinishing() || activity.isDestroyed()) {
                     return;
                 }
                 if (failure == null) {

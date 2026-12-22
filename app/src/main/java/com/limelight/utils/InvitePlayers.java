@@ -52,7 +52,7 @@ public final class InvitePlayers {
             }
             final String link = url;
             final int why = problem;
-            a.runOnUiThread(() -> {
+            UiHelper.ifStillOpen(a, () -> {
                 if (link == null) {
                     Toast.makeText(a, why, Toast.LENGTH_LONG).show();
                 } else {

@@ -58,7 +58,7 @@ public final class ScreenRepair {
                 if (progress.isShowing()) {
                     progress.dismiss();
                 }
-                if (activity.isFinishing()) {
+                if (activity.isFinishing() || activity.isDestroyed()) {
                     return;
                 }
                 String text = activity.getString(message);

@@ -79,7 +79,7 @@ public final class WhatsNew {
             }
             a.runOnUiThread(() -> {
                 prefs.edit().putInt(PREF_SEEN, current).apply();
-                if (text.length() == 0 || a.isFinishing()) {
+                if (text.length() == 0 || a.isFinishing() || a.isDestroyed()) {
                     return;
                 }
                 UiHelper.styleDialog(new AlertDialog.Builder(a)

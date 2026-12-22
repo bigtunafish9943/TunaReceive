@@ -161,7 +161,6 @@
     <!-- Setup -->
     <string name="setup_progress">Step %1$d of %2$d</string>
     <string name="setup_recommended">Recommended</string>
-    <string name="setup_back_hint">Press Back to change an earlier answer.</string>
 
     <string name="setup_screen_title">How big is the picture?</string>
     <string name="setup_screen_body">Let\'s set TunaReceive up for this TV. It takes a minute, and you can change anything later in Settings.\n\nTunaStream gives each stream its own screen on the PC at exactly this size.</string>
@@ -330,7 +329,6 @@
     <string name="shortcut_stats_summary">%1$s shows or hides resolution, frame rate, delay and Wi-Fi</string>
     <string name="shortcut_quit_title">End the stream</string>
     <string name="shortcut_quit_summary">%1$s leaves the game (it keeps running on the PC)</string>
-    <string name="shortcut_taken">%1$s is already used for %2$s. Change that one first.</string>
     <string name="shortcut_off">Off</string>
     <string name="shortcut_home_hold">Hold Home</string>
     <string name="button_view">View</string>

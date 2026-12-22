@@ -62,7 +62,7 @@ public final class ConnectionTuner {
                 if (progress.isShowing()) {
                     progress.dismiss();
                 }
-                if (activity.isFinishing()) {
+                if (activity.isFinishing() || activity.isDestroyed()) {
                     return;
                 }
                 if (measured <= 0) {

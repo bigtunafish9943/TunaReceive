@@ -23,15 +23,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           submodules: recursive
 
       - name: Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
+          # What Gradle downloaded last time, so a download server's bad moment matters less
+          cache: gradle
 
       # The runner already has the Android SDK; install only what this app builds against.
       # (setup-android tried to install the retired "tools" package, which newer SDK tools refuse.)
@@ -42,6 +44,17 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;35.0.0" "ndk;27.0.12077973" > /dev/null
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      # The download servers sometimes don't answer: a few tries, before the real build
+      - name: Get what the build needs
+        run: |
+          chmod +x ./gradlew
+          for attempt in 1 2 3; do
+            ./gradlew :app:dependencies -q > /dev/null && exit 0
+            echo "Attempt $attempt failed; trying again shortly"
+            sleep $((attempt * 20))
+          done
+          exit 1
 
       - name: Release secrets present
         id: ks
@@ -115,7 +128,7 @@ jobs:
           PY
 
       - name: Upload APKs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: TunaReceive-apk
           path: out/*.apk

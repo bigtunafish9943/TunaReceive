@@ -98,7 +98,7 @@ public final class StreamCheckup {
                 if (progress.isShowing()) {
                     progress.dismiss();
                 }
-                if (a.isFinishing()) {
+                if (a.isFinishing() || a.isDestroyed()) {
                     return;
                 }
                 if (list.isEmpty()) {

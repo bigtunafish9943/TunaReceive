@@ -34,7 +34,7 @@ public final class WeekRecap {
                 text = a.getString(R.string.week_failed);
             }
             final String shown = text;
-            a.runOnUiThread(() -> UiHelper.styleDialog(new AlertDialog.Builder(a)
+            UiHelper.ifStillOpen(a, () -> UiHelper.styleDialog(new AlertDialog.Builder(a)
                     .setTitle(R.string.week_title)
                     .setMessage(shown)
                     .setPositiveButton(android.R.string.ok, null)

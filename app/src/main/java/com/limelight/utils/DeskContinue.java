@@ -78,7 +78,7 @@ public final class DeskContinue {
 
     private static void offer(final Activity a, final ComputerDetails computer, final String uniqueId,
                               final String name, final String id, final Starter starter) {
-        if (a.isFinishing()) {
+        if (a.isFinishing() || a.isDestroyed()) {
             return;
         }
         UiHelper.styleDialog(new AlertDialog.Builder(a)

@@ -308,6 +308,18 @@ public class UiHelper {
         return dialog;
     }
 
+    /**
+     * Runs on the screen's own thread, unless the screen has closed by then: a message box with no
+     * screen to belong to makes Android stop the whole app.
+     */
+    public static void ifStillOpen(Activity activity, Runnable then) {
+        activity.runOnUiThread(() -> {
+            if (!activity.isFinishing() && !activity.isDestroyed()) {
+                then.run();
+            }
+        });
+    }
+
     public static AlertDialog styleDialog(AlertDialog dialog) {
         if (dialog == null) {
             return null;

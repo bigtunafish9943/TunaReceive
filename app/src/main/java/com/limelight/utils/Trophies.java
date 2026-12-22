@@ -92,7 +92,7 @@ public final class Trophies {
                 if (fresh.isEmpty() || seen < 0) {
                     return;
                 }
-                a.runOnUiThread(() -> celebrate(a, fresh));
+                UiHelper.ifStillOpen(a, () -> celebrate(a, fresh));
             } catch (Exception e) {
                 LimeLog.warning("Trophies: " + e);
             }
@@ -100,7 +100,6 @@ public final class Trophies {
     }
 
     private static void celebrate(Activity a, List<String> names) {
-        if (a.isFinishing()) return;
         StringBuilder text = new StringBuilder();
         for (String n : names) {
             text.append("🏆  ").append(n).append('\n');
@@ -161,7 +160,7 @@ public final class Trophies {
             }
             final String shownTitle = title;
             final String shown = text.trim();
-            a.runOnUiThread(() -> UiHelper.styleDialog(new AlertDialog.Builder(a)
+            UiHelper.ifStillOpen(a, () -> UiHelper.styleDialog(new AlertDialog.Builder(a)
                     .setTitle(shownTitle)
                     .setMessage(shown)
                     .setPositiveButton(android.R.string.ok, null)

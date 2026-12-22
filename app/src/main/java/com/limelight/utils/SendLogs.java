@@ -59,7 +59,7 @@ public final class SendLogs {
                 if (progress.isShowing()) {
                     progress.dismiss();
                 }
-                if (a.isFinishing()) {
+                if (a.isFinishing() || a.isDestroyed()) {
                     return;
                 }
                 UiHelper.styleDialog(new AlertDialog.Builder(a)
