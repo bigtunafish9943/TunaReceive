@@ -337,6 +337,14 @@ public class UsbDriverService extends Service implements UsbDriverListener {
             int sources = inputDev.getSources();
             boolean isController = (sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
                     (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+            // And one that really works as a controller: an A button and a stick. Some adapters'
+            // other interface is listed as a joystick under the same IDs (8BitDo's 2.4G adapter
+            // with newer firmware, in Xbox mode) while nothing in it is a controller's
+            if (isController) {
+                boolean[] keys = inputDev.hasKeys(android.view.KeyEvent.KEYCODE_BUTTON_A);
+                isController = keys.length > 0 && keys[0] &&
+                        inputDev.getMotionRange(android.view.MotionEvent.AXIS_X) != null;
+            }
             if (isController &&
                     inputDev.getVendorId() == device.getVendorId() &&
                     inputDev.getProductId() == device.getProductId()) {
