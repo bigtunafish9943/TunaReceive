@@ -13,9 +13,8 @@ import com.limelight.nvstream.jni.MoonBridge;
 
 /**
  * 8BitDo Ultimate 2 Wireless through its 2.4G adapter, as it appears to Android (2dc8:6012, a
- * HID gamepad), and the 8BitDo Ultimate 2 (2dc8:6013), taken the same way: its reports are
- * checked, and if they aren't in this layout it goes back to Android at once (working there,
- * without rumble) and isn't taken again until it's plugged in again. Android reads its buttons but has no way to rumble it, so during a stream
+ * HID gamepad). Its reports are checked first: if they aren't in this layout it goes back to
+ * Android at once (working there, without rumble) and isn't taken again until plugged in again. Android reads its buttons but has no way to rumble it, so during a stream
  * TunaReceive takes the adapter over and reads and rumbles it itself.
  *
  * Report layout and rumble command follow SDL's HIDAPI 8BitDo driver (SDL_hidapi_8bitdo.c):
@@ -26,11 +25,19 @@ import com.limelight.nvstream.jni.MoonBridge;
 public class EightBitDoController extends AbstractController {
     private static final int VENDOR_8BITDO = 0x2dc8;
     private static final int PRODUCT_ULTIMATE2_WIRELESS = 0x6012;
-    private static final int PRODUCT_ULTIMATE2 = 0x6013;
+    /**
+     * 2dc8:6013 is an 8BitDo 2.4G adapter with no controller connected (off, or not paired with
+     * it): not a controller, never taken.
+     */
+    private static final int ADAPTER_WAITING = 0x6013;
+
+    public static boolean isWaitingAdapter(UsbDevice device) {
+        return device.getVendorId() == VENDOR_8BITDO && device.getProductId() == ADAPTER_WAITING;
+    }
 
     /** The 8BitDo controllers taken this way. */
     public static boolean isOurProduct(int vendorId, int productId) {
-        return vendorId == VENDOR_8BITDO && (productId == PRODUCT_ULTIMATE2_WIRELESS || productId == PRODUCT_ULTIMATE2);
+        return vendorId == VENDOR_8BITDO && productId == PRODUCT_ULTIMATE2_WIRELESS;
     }
 
     /** Devices whose reports weren't in this layout: left to Android until plugged in again. */
@@ -113,7 +120,7 @@ public class EightBitDoController extends AbstractController {
 
     /** Whether Android has any of these controllers as its own input device (its driver is on it). */
     public static boolean androidHasIt() {
-        return androidHasIt(PRODUCT_ULTIMATE2_WIRELESS) || androidHasIt(PRODUCT_ULTIMATE2);
+        return androidHasIt(PRODUCT_ULTIMATE2_WIRELESS);
     }
 
     /** Whether Android has this model as its own input device (each model on its own, as two can be plugged in). */

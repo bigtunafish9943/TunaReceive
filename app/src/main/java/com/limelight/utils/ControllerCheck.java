@@ -121,7 +121,9 @@ public final class ControllerCheck {
                 text.append(activity.getString(R.string.controller_check_usb, name)).append('\n')
                         .append(activity.getString(R.string.controller_check_usb_id, ids, iface)).append('\n')
                         .append(activity.getString(rumbleTakeover ? R.string.controller_check_usb_8bitdo
-                                : ours ? R.string.controller_check_usb_ours : R.string.controller_check_usb_not_ours));
+                                : ours ? R.string.controller_check_usb_ours
+                                : EightBitDoController.isWaitingAdapter(device) ? R.string.controller_check_8bitdo_waiting
+                                : R.string.controller_check_usb_not_ours));
                 // 8BitDo's adapter picks its mode from the device it was last plugged into; after a PC
                 // it can stay in its Xbox mode, which works but without the Android mode's extras
                 if (device.getVendorId() == 0x2dc8 && !rumbleTakeover && Xbox360Controller.canClaimDevice(device)) {

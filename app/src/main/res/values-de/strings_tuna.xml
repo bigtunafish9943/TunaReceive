@@ -532,4 +532,5 @@
     <string name="tuna_rumble_not_taken">Der Controller funktioniert, diesmal aber ohne Vibration: TunaHome hat ihn nicht freigegeben. Aktualisiere TunaHome oder starte das Spiel neu.</string>
     <string name="tuna_mouse_mode_on">Mausmodus an. Linker Stick bewegt den Zeiger, A klickt, B rechtsklickt, das Steuerkreuz scrollt. Start gedrückt halten, um zum Spiel zurückzukehren.</string>
     <string name="tuna_mouse_mode_off">Mausmodus aus: zurück zum Spiel.</string>
+    <string name="controller_check_8bitdo_waiting">Ein 8BitDo-Adapter ohne verbundenen Controller. Ist der Controller an und trotzdem nicht verbunden, koppeln Sie beide: Pairing-Taste am Adapter drücken, dann die Pairing-Taste am Controller 3 Sekunden halten, bis beide Lichter ruhig leuchten.</string>
 </resources>

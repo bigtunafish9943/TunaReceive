@@ -535,4 +535,5 @@
     <string name="tuna_rumble_not_taken">El mando funciona, pero esta vez sin vibración: TunaHome no lo soltó. Actualiza TunaHome o vuelve a iniciar el juego.</string>
     <string name="tuna_mouse_mode_on">Modo ratón activado. El stick izquierdo mueve el puntero, A hace clic, B clic derecho, la cruceta desplaza. Mantén Start para volver al juego.</string>
     <string name="tuna_mouse_mode_off">Modo ratón desactivado: de vuelta al juego.</string>
+    <string name="controller_check_8bitdo_waiting">Un adaptador 8BitDo sin mando conectado. Si el mando está encendido y aun así no se conecta, emparéjalos: pulsa el botón de emparejamiento del adaptador y luego mantén el del mando 3 segundos, hasta que ambas luces se queden fijas.</string>
 </resources>

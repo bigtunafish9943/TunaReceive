@@ -547,4 +547,5 @@
     <string name="tuna_rumble_not_taken">The controller works, but without rumble this time: TunaHome didn\'t let go of it. Update TunaHome, or start the game again.</string>
     <string name="tuna_mouse_mode_on">Mouse mode on. Left stick moves the pointer, A clicks, B right-clicks, the d-pad scrolls. Hold Start to go back to the game.</string>
     <string name="tuna_mouse_mode_off">Mouse mode off: back to the game.</string>
+    <string name="controller_check_8bitdo_waiting">An 8BitDo adapter with no controller connected. If its controller is on and still not connected, pair them: press the adapter\'s pair button, then hold the controller\'s pair button for 3 seconds, until both lights settle.</string>
 </resources>

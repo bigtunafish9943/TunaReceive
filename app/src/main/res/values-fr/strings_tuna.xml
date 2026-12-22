@@ -535,4 +535,5 @@
     <string name="tuna_rumble_not_taken">La manette fonctionne, mais sans vibrations cette fois : TunaHome ne l\'a pas libérée. Mets TunaHome à jour ou relance le jeu.</string>
     <string name="tuna_mouse_mode_on">Mode souris activé. Le stick gauche déplace le pointeur, A clique, B clic droit, la croix fait défiler. Maintiens Start pour revenir au jeu.</string>
     <string name="tuna_mouse_mode_off">Mode souris désactivé : retour au jeu.</string>
+    <string name="controller_check_8bitdo_waiting">Un adaptateur 8BitDo sans manette connectée. Si la manette est allumée mais ne se connecte pas, associez-les : appuyez sur le bouton d\'appairage de l\'adaptateur, puis maintenez celui de la manette 3 secondes, jusqu\'à ce que les deux voyants restent fixes.</string>
 </resources>
