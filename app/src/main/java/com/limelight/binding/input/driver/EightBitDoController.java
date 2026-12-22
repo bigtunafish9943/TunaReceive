@@ -231,6 +231,7 @@ public class EightBitDoController extends AbstractController {
         // Reports in this layout must turn up: a model whose reports differ goes back to Android
         int reports = 0;
         long firstReportAt = 0;
+        int reportSize = 0;
         boolean layoutOk = false;
         while (!stopped && !Thread.currentThread().isInterrupted()) {
             long started = SystemClock.uptimeMillis();
@@ -244,7 +245,10 @@ public class EightBitDoController extends AbstractController {
                 }
                 continue;
             }
-            if (lastReportSize != res) {
+            // (this controller's own size: judged by the one kept for the check screen, only the
+            // first controller of the first game would ever have been found to rumble)
+            if (reportSize != res) {
+                reportSize = res;
                 lastReportSize = res;
                 rumbleSupported = res >= FIRMWARE_WITH_RUMBLE_REPORT_SIZE;
                 LimeLog.info("8BitDo: " + res + "-byte reports, rumble " +

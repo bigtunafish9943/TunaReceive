@@ -38,7 +38,7 @@ public class UsbDriverService extends Service implements UsbDriverListener {
 
     private final ArrayList<AbstractController> controllers = new ArrayList<>();
     // USB devices we are driving now, by device name, so a device is never taken twice
-    private final java.util.Map<AbstractController, String> claimedNames = new java.util.HashMap<>();
+    private final java.util.Map<AbstractController, String> claimedNames = new java.util.concurrent.ConcurrentHashMap<>();
 
     // Also take over controllers Android already runs but can't rumble (8BitDo's 2.4G adapter).
     // Only the stream screen asks for this: elsewhere Android's own handling is fine.
@@ -57,7 +57,7 @@ public class UsbDriverService extends Service implements UsbDriverListener {
     private final Handler handler = new Handler(android.os.Looper.getMainLooper());
     private boolean borrowedFromTunaHome;
     // Tries left per device when it couldn't be taken (TunaHome still letting go of it)
-    private final java.util.Map<String, Integer> retries = new java.util.HashMap<>();
+    private final java.util.Map<String, Integer> retries = new java.util.concurrent.ConcurrentHashMap<>();
     private final Runnable enumerate = this::enumerateDevices;
     private long retakeWindowStart;
     private int retakes;
@@ -106,10 +106,7 @@ public class UsbDriverService extends Service implements UsbDriverListener {
             // (at most 5 times a minute: an adapter that keeps failing isn't hammered)
             if (still != null && ++retakes <= 5) {
                 LimeLog.warning("USB controller lost while still plugged in; taking it again");
-                if (Xbox360Controller.canClaimDevice(still) || EightBitDoController.canClaimDevice(still)) {
-                    sendBroadcast(new Intent(TUNAHOME_LET_GO).setPackage(TUNAHOME));
-                    borrowedFromTunaHome = true;
-                }
+                askTunaHomeToLetGo(still);
                 handler.postDelayed(enumerate, 1000);
             }
         }
@@ -139,6 +136,9 @@ public class UsbDriverService extends Service implements UsbDriverListener {
                 // Plugged in again: an 8BitDo left to Android before gets another chance
                 if (device != null) {
                     EightBitDoController.forget(device.getDeviceName());
+                    // A controller turned on during a game: TunaHome is told before it starts
+                    // reading it itself, so it doesn't turn up in the game twice
+                    askTunaHomeToLetGo(device);
                 }
 
                 // shouldClaimDevice() looks at the kernel's enumerated input
@@ -208,6 +208,18 @@ public class UsbDriverService extends Service implements UsbDriverListener {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * TunaHome reads a controller in Xbox mode for the rest of the TV: before TunaReceive takes one
+     * it's asked to let go (each time: it takes back one it finds nobody using, as when the
+     * controller was off for a while). Nothing happens if TunaHome isn't installed.
+     */
+    private void askTunaHomeToLetGo(UsbDevice device) {
+        if (Xbox360Controller.canClaimDevice(device) || EightBitDoController.canClaimDevice(device)) {
+            sendBroadcast(new Intent(TUNAHOME_LET_GO).setPackage(TUNAHOME));
+            borrowedFromTunaHome = true;
         }
     }
 
@@ -288,7 +300,9 @@ public class UsbDriverService extends Service implements UsbDriverListener {
                 return;
             }
 
-            // Start the controller
+            // Start the controller (TunaHome told again: a USB question may have taken longer to be
+            // answered than TunaHome waits before taking the controller back)
+            askTunaHomeToLetGo(device);
             if (!controller.start()) {
                 connection.close();
                 // TunaHome may still be letting go of it: try again in a moment, for up to 8 seconds
