@@ -1349,21 +1349,10 @@ bool D3D11VARenderer::createOverlayVertexBuffer(Overlay::OverlayType type, int w
 
     SDL_FRect renderRect = {};
 
-    if (type == Overlay::OverlayStatusUpdate) {
-        // Bottom Left
-        renderRect.x = 0;
-        renderRect.y = SDL_min(0, m_DisplayHeight - height);
-    }
-    else if (type == Overlay::OverlayDebug) {
-        // Top left
-        renderRect.x = 0;
-        renderRect.y = m_DisplayHeight - height;
-    }
-    else {
-        SDL_assert(false);
-        newVertexBuffer.Reset();
-        return false;
-    }
+    // Direct3D counts up from the bottom
+    const SDL_Point at = Overlay::OverlayManager::place(type, width, height, m_DisplayWidth, m_DisplayHeight);
+    renderRect.x = at.x;
+    renderRect.y = m_DisplayHeight - at.y - height;
 
     renderRect.w = width;
     renderRect.h = height;

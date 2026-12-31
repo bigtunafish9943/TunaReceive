@@ -1,5 +1,6 @@
 #include "session.h"
 #include "tuna/tuna.h"
+#include "tuna/instream.h"
 #include "settings/streamingpreferences.h"
 #include "streaming/streamutils.h"
 #include "backend/richpresencemanager.h"
@@ -81,6 +82,7 @@ static void drainPendingSessionEvents()
         if (event.user.code == SDL_CODE_GAMECONTROLLER_SET_ADAPTIVE_TRIGGERS) {
             SDL_free(event.user.data2);
         }
+        InStream::discard(event.user);
     }
 
     SDL_FlushEvent(SDL_QUIT);
@@ -1348,7 +1350,7 @@ private:
         // Only quit the running app if our session terminated gracefully
         bool shouldQuit =
                 !m_Session->m_UnexpectedTermination &&
-                m_Session->m_Preferences->quitAppAfter;
+                (m_Session->m_Preferences->quitAppAfter || m_Session->m_EndGame);
 
         // The video decoder must already be destroyed, since it could
         // try to interact with APIs that can only be called between
@@ -1971,6 +1973,8 @@ void Session::dispatchDeferredCleanup()
     m_VideoDecoder = nullptr;
     SDL_UnlockMutex(m_DecoderLock);
 
+    delete m_InStream.exchange(nullptr);
+
     // This must be called after the decoder is deleted, because
     // the renderer may want to interact with the window.
     if (m_Window != nullptr) {
@@ -2175,6 +2179,13 @@ void Session::exec()
     // Toggle the stats overlay if requested by the user
     m_OverlayManager.setOverlayState(Overlay::OverlayDebug, m_Preferences->showPerformanceOverlay);
 
+    m_InStream = new InStream(this);
+    {
+        int width, height;
+        SDL_GetWindowSize(m_Window, &width, &height);
+        m_InStream.load()->windowSize(width, height);
+    }
+
     // Switch to async logging mode when we enter the SDL loop
     StreamUtils::enterAsyncLoggingMode();
 
@@ -2211,6 +2222,13 @@ void Session::exec()
             continue;
         }
 #endif
+        if (m_InStream.load()->handleEvent(event)) {
+            continue;
+        }
+        if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+            m_InStream.load()->windowSize(event.window.data1, event.window.data2);
+        }
+
         switch (event.type) {
         case SDL_QUIT:
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,

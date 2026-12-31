@@ -125,6 +125,7 @@ private:
     int m_FramesOut;
 
     int m_LastFrameNumber;
+    uint32_t m_SlowFrames = 0;  // this second
     int m_StreamFps;
     int m_OriginalVideoWidth;
     int m_OriginalVideoHeight;

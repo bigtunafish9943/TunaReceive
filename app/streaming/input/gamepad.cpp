@@ -95,6 +95,24 @@ void SdlInputHandler::releaseAllEmulatedMouseButtons()
     resetTouchState();
 }
 
+void SdlInputHandler::letGoOfEverything()
+{
+    raiseAllKeys();
+    releaseAllEmulatedMouseButtons();
+    for (int button = BUTTON_LEFT; button <= BUTTON_X2; button++) {
+        LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, button);
+    }
+    for (int i = 0; i < MAX_GAMEPADS; i++) {
+        GamepadState* state = &m_GamepadState[i];
+        if (state->controller != nullptr) {
+            state->buttons = 0;
+            state->lsX = state->lsY = state->rsX = state->rsY = 0;
+            state->lt = state->rt = 0;
+            sendGamepadState(state);
+        }
+    }
+}
+
 static int getGamepadButtons(GamepadState* state)
 {
     // Handle Select+PS as the clickpad button on PS4/5 controllers without a clickpad mapping

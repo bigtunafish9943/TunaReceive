@@ -29,6 +29,7 @@ class Tuna : public QObject
     Q_PROPERTY(int themeIndex READ themeIndex WRITE setThemeIndex NOTIFY themeChanged)
 
     Q_PROPERTY(bool virtualDisplay READ virtualDisplay WRITE setVirtualDisplay NOTIFY settingsChanged)
+    Q_PROPERTY(bool adjustToNetwork READ adjustToNetwork WRITE setAdjustToNetwork NOTIFY settingsChanged)
     Q_PROPERTY(bool desktopOwnScreen READ desktopOwnScreen WRITE setDesktopOwnScreen NOTIFY settingsChanged)
 
 public:
@@ -57,6 +58,8 @@ public:
     void setVirtualDisplay(bool on);
     bool desktopOwnScreen() const { return m_DesktopOwnScreen; }
     void setDesktopOwnScreen(bool on);
+    bool adjustToNetwork() const { return m_AdjustToNetwork; }
+    void setAdjustToNetwork(bool on);
 
 signals:
     void themeChanged();
@@ -73,4 +76,5 @@ private:
     int m_Theme;         // the one worn now
     std::atomic<bool> m_VirtualDisplay;
     std::atomic<bool> m_DesktopOwnScreen;
+    std::atomic<bool> m_AdjustToNetwork;
 };

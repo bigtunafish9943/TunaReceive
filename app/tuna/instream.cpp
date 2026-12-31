@@ -1,0 +1,501 @@
+#include "instream.h"
+#include "companion.h"
+#include "draw.h"
+#include "qr.h"
+#include "tuna.h"
+#include "streaming/session.h"
+
+#include <QPainter>
+#include <QSettings>
+
+#include <functional>
+#include <set>
+
+#define SDL_CODE_TUNA 300
+#define HOLD_MS 500
+#define TAP_MS 60
+
+extern "C" int TunaRunServerCommand(unsigned char index);
+
+InStream::InStream(Session* session) :
+    m_Session(session),
+    m_Menu(session->m_OverlayManager)
+{
+    Companion::Stream stream;
+    stream.width = session->m_StreamConfig.width;
+    stream.height = session->m_StreamConfig.height;
+    stream.fps = session->m_StreamConfig.fps;
+    stream.kbps = session->m_StreamConfig.bitrate;
+    m_Companion.reset(new Companion(session->m_Computer.data(), Tuna::get()->adjustToNetwork(), stream,
+                                    [this](const QString& text, int ms) { say(text, ms); }));
+
+    m_Menu.onClosed([this]() {
+        // The mouse goes back to the PC if that's where it was
+        if (m_HadMouse && m_Session->m_InputHandler != nullptr) {
+            m_Session->m_InputHandler->setCaptureActive(true);
+        }
+    });
+
+    // How to get at the menu, until it has been said a few times
+    QSettings settings;
+    const int said = settings.value("tuna/menuHints", 0).toInt();
+    if (said < 5) {
+        settings.setValue("tuna/menuHints", said + 1);
+        m_Companion->after(1500, [this]() {
+            say(QObject::tr("Quick menu: Ctrl + Alt + Shift + T, or hold Home on the controller"), 7000);
+        });
+    }
+}
+
+InStream::~InStream()
+{
+    // While everything it might still use is here
+    m_Companion->stop();
+}
+
+void InStream::onMain(std::function<void()> work)
+{
+    SDL_Event event = {};
+    event.type = SDL_USEREVENT;
+    event.user.code = SDL_CODE_TUNA;
+    event.user.data1 = new std::function<void()>(std::move(work));
+    if (SDL_PushEvent(&event) != 1) {
+        discard(event.user);
+    }
+}
+
+void InStream::discard(const SDL_UserEvent& event)
+{
+    if (event.code == SDL_CODE_TUNA) {
+        delete static_cast<std::function<void()>*>(event.data1);
+    }
+}
+
+void InStream::say(const QString& text, int ms)
+{
+    // Whatever was on screen before makes way
+    const int round = ++m_SayRound;
+    Overlay::OverlayManager& overlays = m_Session->m_OverlayManager;
+    overlays.updateOverlayImage(Overlay::OverlayToast, TunaDraw::card(text, TunaDraw::scaleFor(m_Height), false));
+    overlays.setOverlayState(Overlay::OverlayToast, true);
+    m_Companion->after(ms, [this, round]() {
+        if (round == m_SayRound) {
+            m_Session->m_OverlayManager.setOverlayState(Overlay::OverlayToast, false);
+        }
+    });
+}
+
+void InStream::windowSize(int width, int height)
+{
+    m_Height = height;
+    m_Session->m_OverlayManager.setDisplayHeight(height);
+    m_Menu.setWindowSize(width, height);
+}
+
+void InStream::videoSecond(const VIDEO_STATS& stats, uint32_t slowFrames, int videoFormat)
+{
+    if (stats.totalFrames == 0) {
+        return;
+    }
+    if (videoFormat != m_ToldFormat) {
+        m_ToldFormat = videoFormat;
+        m_Companion->setCodec(videoFormat & VIDEO_FORMAT_MASK_AV1 ? QStringLiteral("av1") :
+                              videoFormat & VIDEO_FORMAT_MASK_H265 ? QStringLiteral("hevc") : QStringLiteral("h264"),
+                              videoFormat & VIDEO_FORMAT_MASK_10BIT ? 10 : 8);
+    }
+
+    Companion::Second s;
+    const double seconds = (LiGetMicroseconds() - stats.measurementStartUs) / 1000000.0;
+    s.lossPct = 100.0 * stats.networkDroppedFrames / stats.totalFrames;
+    s.fps = seconds > 0 ? stats.receivedFrames / seconds : 0;
+    s.slowPct = stats.receivedFrames > 0 ? 100.0 * slowFrames / stats.receivedFrames : 0;
+    s.decodeMs = stats.decodedFrames > 0 ? stats.totalDecodeTimeUs / 1000.0 / stats.decodedFrames : 0;
+    uint32_t rtt = 0, variance = 0;
+    if (LiGetEstimatedRttInfo(&rtt, &variance)) {
+        s.rtt = int(rtt);
+        s.rttVariance = int(variance);
+    }
+    // From the PC's screen to this one: its own share, half the round trip, then what's done here
+    const double pcMs = stats.framesWithHostProcessingLatency > 0
+            ? stats.totalHostProcessingLatency / 10.0 / stats.framesWithHostProcessingLatency : 0;
+    s.latencyMs = pcMs + rtt / 2.0 + s.decodeMs +
+            (stats.renderedFrames > 0 ? (stats.totalPacerTimeUs + stats.totalRenderTimeUs) / 1000.0 / stats.renderedFrames : 0);
+    m_Companion->second(s);
+}
+
+bool InStream::handleEvent(const SDL_Event& event)
+{
+    if (event.type == SDL_USEREVENT && event.user.code == SDL_CODE_TUNA) {
+        const std::unique_ptr<std::function<void()>> work(static_cast<std::function<void()>*>(event.user.data1));
+        (*work)();
+        return true;
+    }
+    if (event.type == SDL_CONTROLLERDEVICEREMOVED) {
+        m_Held.remove(event.cdevice.which);
+        if (m_HomeOn == event.cdevice.which) {
+            m_HomeWaiting = false;
+        }
+        return false;
+    }
+    if (event.type == SDL_KEYDOWN && !event.key.repeat && (event.key.keysym.mod & KMOD_CTRL) &&
+            (event.key.keysym.mod & KMOD_ALT) && (event.key.keysym.mod & KMOD_SHIFT) &&
+            (event.key.keysym.sym == SDLK_t || event.key.keysym.scancode == SDL_SCANCODE_T)) {
+        toggleMenu();
+        return true;
+    }
+
+    const bool wasOpen = m_Menu.isOpen();
+    if (event.type == SDL_CONTROLLERBUTTONDOWN || event.type == SDL_CONTROLLERBUTTONUP) {
+        uint32_t& held = m_Held[event.cbutton.which];
+        if (event.type == SDL_CONTROLLERBUTTONDOWN) {
+            held |= 1u << event.cbutton.button;
+        }
+        else {
+            held &= ~(1u << event.cbutton.button);
+        }
+        if (!wasOpen) {
+            return controllerButton(event.cbutton);
+        }
+    }
+    return wasOpen && m_Menu.handleEvent(event);
+}
+
+void InStream::passButton(SDL_JoystickID which, Uint8 button, bool down)
+{
+    SDL_ControllerButtonEvent event = {};
+    event.type = down ? SDL_CONTROLLERBUTTONDOWN : SDL_CONTROLLERBUTTONUP;
+    event.timestamp = SDL_GetTicks();
+    event.which = which;
+    event.button = button;
+    event.state = down ? SDL_PRESSED : SDL_RELEASED;
+    m_Session->m_InputHandler->handleControllerButtonEvent(&event);
+}
+
+bool InStream::controllerButton(const SDL_ControllerButtonEvent& event)
+{
+    const uint32_t held = m_Held.value(event.which);
+    const uint32_t home = 1u << SDL_CONTROLLER_BUTTON_GUIDE;
+    const bool down = event.type == SDL_CONTROLLERBUTTONDOWN;
+
+    // Home: held opens the menu, and a press goes to the PC as soon as it's let go
+    if (event.button == SDL_CONTROLLER_BUTTON_GUIDE) {
+        if (down && held == home) {
+            m_HomeWaiting = true;
+            m_HomeOn = event.which;
+            const int press = ++m_HomePress;
+            m_Companion->after(HOLD_MS, [this, press]() {
+                onMain([this, press]() {
+                    if (m_HomeWaiting && press == m_HomePress && !m_Menu.isOpen()) {
+                        m_HomeWaiting = false;
+                        openMenu();
+                    }
+                });
+            });
+            return true;
+        }
+        if (!down && m_HomeWaiting && m_HomeOn == event.which) {
+            m_HomeWaiting = false;
+            const SDL_JoystickID which = event.which;
+            passButton(which, SDL_CONTROLLER_BUTTON_GUIDE, true);
+            m_Companion->after(TAP_MS, [this, which]() {
+                onMain([this, which]() { passButton(which, SDL_CONTROLLER_BUTTON_GUIDE, false); });
+            });
+            return true;
+        }
+        return false;
+    }
+    if (down && m_HomeWaiting && m_HomeOn == event.which) {
+        // Home together with something else belongs to the PC
+        m_HomeWaiting = false;
+        passButton(event.which, SDL_CONTROLLER_BUTTON_GUIDE, true);
+    }
+
+    // View with R3, L1 or R1. They count when let go, so a longer combination that starts the same
+    // way (View, Menu, L1 and R1 leaves the stream) isn't mistaken for one.
+    const uint32_t view = 1u << SDL_CONTROLLER_BUTTON_BACK;
+    if (down) {
+        m_ComboOn = event.which;
+        m_Combo = held == (view | 1u << SDL_CONTROLLER_BUTTON_RIGHTSTICK) ? Combo::Details :
+                  held == (view | 1u << SDL_CONTROLLER_BUTTON_LEFTSHOULDER) ? Combo::Replay : Combo::None;
+    }
+    else if (m_Combo != Combo::None && m_ComboOn == event.which) {
+        const Combo combo = m_Combo;
+        m_Combo = Combo::None;
+        if (combo == Combo::Details) {
+            toggleDetails();
+        }
+        else {
+            m_Companion->saveReplay();
+        }
+    }
+    return false;
+}
+
+void InStream::toggleDetails()
+{
+    Overlay::OverlayManager& overlays = m_Session->m_OverlayManager;
+    overlays.setOverlayState(Overlay::OverlayDebug, !overlays.isOverlayEnabled(Overlay::OverlayDebug));
+}
+
+void InStream::toggleMenu()
+{
+    if (m_Menu.isOpen()) {
+        m_Menu.close();
+    }
+    else {
+        openMenu();
+    }
+}
+
+void InStream::openMenu()
+{
+    SdlInputHandler* input = m_Session->m_InputHandler;
+    if (!m_Menu.isOpen()) {
+        // Nothing stays pressed on the PC while the menu has the buttons
+        input->letGoOfEverything();
+        m_HadMouse = input->isCaptureActive();
+        if (m_HadMouse) {
+            input->setCaptureActive(false);
+        }
+    }
+
+    QVector<StreamMenu::Row> rows;
+    rows.append({m_Session->m_Desktop ? QObject::tr("Leave the desktop") : QObject::tr("Leave, and keep the game running on the PC"),
+                 [this]() { endStream(); }});
+    if (!m_Session->m_Desktop) {
+        rows.append({QObject::tr("End the game"), [this]() { confirmEnd(); }});
+    }
+    rows.append({QObject::tr("Stream details"), [this]() { toggleDetails(); }, QObject::tr("View + R3")});
+    if (m_Companion->canChangeQuality()) {
+        rows.append({QObject::tr("Picture quality"), [this]() { qualityMenu(); },
+                     QObject::tr("%1 Mbps").arg(qRound(m_Companion->currentKbps() / 1000.0))});
+    }
+    rows.append({QObject::tr("Save a replay"), [this]() { m_Companion->saveReplay(); }, QObject::tr("View + L1")});
+    rows.append({QObject::tr("Invite players"), [this]() {
+        m_Companion->invitePlayers([this](const QString& link) { onMain([this, link]() { showInvite(link); }); });
+    }});
+    rows.append({QObject::tr("Copy to the PC"), [this]() {
+        char* text = SDL_HasClipboardText() ? SDL_GetClipboardText() : nullptr;
+        if (text != nullptr && text[0] != '\0') {
+            m_Companion->sendClipboard(QString::fromUtf8(text));
+        }
+        else {
+            say(QObject::tr("There's no text on this PC's clipboard"), 3000);
+        }
+        SDL_free(text);
+    }, QObject::tr("this PC's clipboard")});
+    rows.append({QObject::tr("Copy from the PC"), [this]() {
+        m_Companion->fetchClipboard([](const QString& text) {
+            onMain([text]() { SDL_SetClipboardText(text.toUtf8().constData()); });
+        });
+    }, QObject::tr("its clipboard")});
+    if (!m_Companion->commands().isEmpty()) {
+        rows.append({QObject::tr("PC commands"), [this]() { commandsMenu(); }});
+    }
+    rows.append({QObject::tr("Send keys"), [this]() { keysMenu(); }});
+    const Uint32 left = m_BedtimeAt != 0 && !SDL_TICKS_PASSED(SDL_GetTicks(), m_BedtimeAt) ? m_BedtimeAt - SDL_GetTicks() : 0;
+    rows.append({QObject::tr("Bedtime timer"), [this]() { bedtimeMenu(); },
+                 left > 0 ? QObject::tr("%1 min left").arg((left + 59999) / 60000) : QString()});
+    rows.append({QObject::tr("More"), [this]() { moreMenu(); }});
+    m_Menu.open(m_Session->m_App.name, rows);
+}
+
+void InStream::qualityMenu()
+{
+    const int setting = qRound(m_Companion->settingKbps() / 1000.0);
+    const int current = qRound(m_Companion->currentKbps() / 1000.0);
+    // Around the setting: from a quarter of it up to double
+    std::set<int, std::greater<int>> choices = {setting};
+    for (int mbps : {5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 120, 150, 200, 300}) {
+        if (mbps >= setting / 4 && mbps <= qMax(20, setting * 2)) {
+            choices.insert(mbps);
+        }
+    }
+    // Between two choices, the nearest is marked
+    int nearest = setting;
+    for (int mbps : choices) {
+        if (qAbs(mbps - current) < qAbs(nearest - current)) {
+            nearest = mbps;
+        }
+    }
+    QVector<StreamMenu::Row> rows;
+    for (int mbps : choices) {
+        rows.append({QObject::tr("%1 Mbps").arg(mbps), [this, mbps]() { m_Companion->setQuality(mbps * 1000); },
+                     mbps == setting ? QObject::tr("your setting") : QString(), mbps == nearest});
+    }
+    m_Menu.open(QObject::tr("Picture quality"), rows, QObject::tr("Higher is sharper, lower is steadier when the connection struggles."),
+                [this]() { openMenu(); });
+}
+
+void InStream::commandsMenu()
+{
+    QVector<StreamMenu::Row> rows;
+    const QStringList names = m_Companion->commands();
+    for (int i = 0; i < names.size() && i < 256; i++) {
+        rows.append({names[i], [this, i]() {
+            if (TunaRunServerCommand((unsigned char)i) != 0) {
+                say(QObject::tr("The PC couldn't be told"), 3000);
+            }
+        }});
+    }
+    m_Menu.open(QObject::tr("PC commands"), rows, QString(), [this]() { openMenu(); });
+}
+
+void InStream::sendKeys(const QVector<short>& keys)
+{
+    char modifiers = 0;
+    for (short key : keys) {
+        modifiers |= key == 0xA0 ? MODIFIER_SHIFT : key == 0xA2 ? MODIFIER_CTRL : key == 0xA4 ? MODIFIER_ALT : key == 0x5B ? MODIFIER_META : 0;
+        LiSendKeyboardEvent(short(0x8000 | key), KEY_ACTION_DOWN, modifiers);
+    }
+    m_Companion->after(TAP_MS, [keys]() {
+        onMain([keys]() {
+            for (int i = int(keys.size()) - 1; i >= 0; i--) {
+                LiSendKeyboardEvent(short(0x8000 | keys[i]), KEY_ACTION_UP, 0);
+            }
+        });
+    });
+}
+
+void InStream::keysMenu()
+{
+    const short shift = 0xA0, ctrl = 0xA2, alt = 0xA4, win = 0x5B, tab = 0x09, enter = 0x0D, esc = 0x1B, left = 0x25;
+    const auto f = [](int n) { return short(0x70 + n - 1); };
+    const struct { QString name; QVector<short> keys; } combos[] = {
+        {QObject::tr("Windows key"), {win}},
+        {QObject::tr("Alt + Tab"), {alt, tab}},
+        {QObject::tr("Alt + F4, closes a window"), {alt, f(4)}},
+        {QObject::tr("Alt + Enter, full screen in many games"), {alt, enter}},
+        {QObject::tr("Windows + D, shows the desktop"), {win, 'D'}},
+        {QObject::tr("Ctrl + Shift + Esc, Task Manager"), {ctrl, shift, esc}},
+        {QObject::tr("Windows + Shift + Left, moves a window to the next screen"), {win, shift, left}},
+        {QObject::tr("Windows + G, Game Bar"), {win, 'G'}},
+        {QObject::tr("Esc"), {esc}},
+        {QObject::tr("F11"), {f(11)}},
+    };
+    QVector<StreamMenu::Row> rows;
+    for (const auto& combo : combos) {
+        const QVector<short> keys = combo.keys;
+        rows.append({combo.name, [this, keys]() { sendKeys(keys); }});
+    }
+    m_Menu.open(QObject::tr("Send keys"), rows, QString(), [this]() { openMenu(); });
+}
+
+void InStream::setBedtime(int minutes)
+{
+    const int round = ++m_BedtimeRound;
+    if (minutes <= 0) {
+        m_BedtimeAt = 0;
+        say(QObject::tr("Bedtime timer off"), 2500);
+        return;
+    }
+    const int ms = minutes * 60000;
+    m_BedtimeAt = SDL_GetTicks() + ms;
+    if (m_BedtimeAt == 0) {
+        m_BedtimeAt = 1;
+    }
+    say(QObject::tr("The stream ends in %1 minutes, and the game stays open on the PC").arg(minutes), 4000);
+    m_Companion->after(ms - 60000, [this, round]() {
+        onMain([this, round]() {
+            if (round == m_BedtimeRound) {
+                say(QObject::tr("The stream ends in a minute"), 8000);
+            }
+        });
+    });
+    m_Companion->after(ms, [this, round]() {
+        onMain([this, round]() {
+            if (round == m_BedtimeRound) {
+                endStream();
+            }
+        });
+    });
+}
+
+void InStream::bedtimeMenu()
+{
+    QVector<StreamMenu::Row> rows;
+    for (int minutes : {15, 30, 45, 60, 90, 120}) {
+        rows.append({QObject::tr("%1 minutes").arg(minutes), [this, minutes]() { setBedtime(minutes); }});
+    }
+    if (m_BedtimeAt != 0) {
+        rows.append({QObject::tr("Turn the timer off"), [this]() { setBedtime(0); }});
+    }
+    m_Menu.open(QObject::tr("Leave the stream in"), rows, QString(), [this]() { openMenu(); });
+}
+
+void InStream::moreMenu()
+{
+    SdlInputHandler* input = m_Session->m_InputHandler;
+    QVector<StreamMenu::Row> rows;
+    const bool window = !m_Session->m_IsFullScreen;
+    rows.append({window ? QObject::tr("Full screen") : QObject::tr("In a window"),
+                 [this]() { m_Session->toggleFullscreen(); }, QStringLiteral("Ctrl + Alt + Shift + X")});
+    rows.append({QObject::tr("Minimize"), [this]() { SDL_MinimizeWindow(m_Session->m_Window); }, QStringLiteral("Ctrl + Alt + Shift + D")});
+    const bool muted = m_Session->m_AudioMuted;
+    rows.append({muted ? QObject::tr("Sound on") : QObject::tr("Sound off"), [this, muted]() { m_Session->m_AudioMuted = !muted; },
+                 QObject::tr("on this PC")});
+    const bool absolute = input->absoluteMouseMode();
+    rows.append({absolute ? QObject::tr("Mouse for games") : QObject::tr("Mouse for the desktop"),
+                 [input, absolute]() { input->setAbsoluteMouseMode(!absolute); }, QStringLiteral("Ctrl + Alt + Shift + M")});
+    m_Menu.open(QObject::tr("More"), rows, QString(), [this]() { openMenu(); });
+}
+
+void InStream::confirmEnd()
+{
+    // Leave comes first, being the one that loses nothing
+    m_Menu.open(QObject::tr("End the game on the PC?"), {
+        {QObject::tr("Leave, and keep the game running"), [this]() { endStream(); }},
+        {QObject::tr("End the game"), [this]() { endGame(); }},
+        {QObject::tr("Keep playing"), nullptr},
+    }, QObject::tr("The game closes, and anything not saved is lost."), [this]() { openMenu(); });
+}
+
+void InStream::endStream()
+{
+    SDL_Event event = {};
+    event.type = SDL_QUIT;
+    event.quit.timestamp = SDL_GetTicks();
+    SDL_PushEvent(&event);
+}
+
+void InStream::endGame()
+{
+    m_Session->m_EndGame = true;
+    endStream();
+}
+
+void InStream::showInvite(const QString& link)
+{
+    const auto code = QrCode::make(link.toStdString());
+    QImage picture;
+    if (!code.empty()) {
+        const int cells = int(code.size()) + 8;  // with the quiet edge a reader needs
+        const int cell = qMax(2, int(360 * TunaDraw::scaleFor(m_Height)) / cells);
+        picture = QImage(cells * cell, cells * cell, QImage::Format_ARGB32_Premultiplied);
+        picture.fill(Qt::white);
+        QPainter p(&picture);
+        for (size_t y = 0; y < code.size(); y++) {
+            for (size_t x = 0; x < code.size(); x++) {
+                if (code[y][x]) {
+                    p.fillRect(QRect((int(x) + 4) * cell, (int(y) + 4) * cell, cell, cell), QColor(16, 20, 28));
+                }
+            }
+        }
+    }
+    if (!m_Menu.isOpen()) {
+        // The answer came after the menu closed
+        SdlInputHandler* input = m_Session->m_InputHandler;
+        input->letGoOfEverything();
+        m_HadMouse = input->isCaptureActive();
+        if (m_HadMouse) {
+            input->setCaptureActive(false);
+        }
+    }
+    m_Menu.open(QObject::tr("Invite players"), {
+        {QObject::tr("Done"), nullptr},
+        {QObject::tr("Copy the link"), [this, link]() {
+            SDL_SetClipboardText(link.toUtf8().constData());
+            say(QObject::tr("Link copied"), 2500);
+        }},
+    }, picture.isNull() ? link : QObject::tr("Scan this with a phone on the same network, and it becomes a controller."), nullptr, picture);
+}

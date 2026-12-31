@@ -12,6 +12,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: g++ -std=c++17 -Wall -Werror tests/tuna_tests.cpp -o /tmp/tuna_tests && /tmp/tuna_tests
+
   build:
     runs-on: windows-2025
     timeout-minutes: 60

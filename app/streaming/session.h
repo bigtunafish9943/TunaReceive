@@ -14,11 +14,14 @@
 #include "audio/renderers/renderer.h"
 #include "video/overlaymanager.h"
 
+class InStream;
+
 class Session : public QObject
 {
     Q_OBJECT
 
     friend class SdlInputHandler;
+    friend class InStream;
     friend class DeferredSessionCleanupTask;
     friend class AsyncConnectionStartThread;
 
@@ -49,6 +52,9 @@ public:
     {
         return m_OverlayManager;
     }
+
+    /// TunaReceive's part of the stream, while its window is open. The decoder never outlives it.
+    InStream* inStream() { return m_InStream; }
 
     void flushWindowEvents();
 
@@ -166,6 +172,8 @@ private:
     QSharedPointer<NvComputer> m_Computer;
     NvApp m_App;
     bool m_Desktop = false;
+    bool m_EndGame = false;  // asked for in the quick menu
+    std::atomic<InStream*> m_InStream {nullptr};
     SDL_Window* m_Window;
     IVideoDecoder* m_VideoDecoder;
     SDL_mutex* m_DecoderLock;

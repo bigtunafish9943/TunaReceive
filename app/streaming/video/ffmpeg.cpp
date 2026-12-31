@@ -1,4 +1,5 @@
 #include "ffmpeg.h"
+#include "tuna/instream.h"
 #include <Limelight.h>
 #include "utils.h"
 #include "streaming/session.h"
@@ -2083,6 +2084,11 @@ int FFmpegVideoDecoder::submitDecodeUnit(PDECODE_UNIT du)
             Session::get()->getOverlayManager().updateOverlayText(Overlay::OverlayDebug, overlayText);
         }
 
+        if (InStream* tuna = Session::get()->inStream()) {
+            tuna->videoSecond(m_ActiveWndVideoStats, m_SlowFrames, m_VideoFormat);
+        }
+        m_SlowFrames = 0;
+
         // Accumulate these values into the global stats
         addVideoStats(m_ActiveWndVideoStats, m_GlobalVideoStats);
 
@@ -2131,6 +2137,13 @@ int FFmpegVideoDecoder::submitDecodeUnit(PDECODE_UNIT du)
     }
 
     m_ActiveWndVideoStats.totalReassemblyTimeUs += (du->enqueueTimeUs - du->receiveTimeUs);
+
+    // The PC sends an ordinary frame in about a fifth of a frame interval. One that takes three
+    // quarters of it from its first packet to its last was held up on the way: the connection is
+    // carrying nearly all it can.
+    if (du->enqueueTimeUs - du->receiveTimeUs >= (uint64_t)qMax(4000, 750000 / qMax(1, m_StreamFps))) {
+        m_SlowFrames++;
+    }
 
     err = avcodec_send_packet(m_VideoDecoderCtx, m_Pkt);
     if (err < 0) {

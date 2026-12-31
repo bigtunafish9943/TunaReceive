@@ -191,6 +191,10 @@ public:
     int getAttachedGamepadMask();
 
     void setAbsoluteMouseMode(bool absolute) { m_AbsoluteMouseMode = absolute; }
+    bool absoluteMouseMode() const { return m_AbsoluteMouseMode; }
+
+    /// Every key, button and stick up, as far as the PC is concerned.
+    void letGoOfEverything();
 
     void raiseAllKeys();
 

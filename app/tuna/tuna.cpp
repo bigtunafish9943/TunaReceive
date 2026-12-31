@@ -53,6 +53,7 @@ QString season()
 
 const char* const PREF_THEME = "tuna/theme";
 const char* const PREF_PC_THEME = "tuna/pcTheme";
+const char* const PREF_ADJUST = "tuna/adjustToNetwork";
 const char* const PREF_VIRTUAL_DISPLAY = "tuna/virtualDisplay";
 const char* const PREF_DESKTOP_OWN_SCREEN = "tuna/desktopOwnScreen";
 
@@ -71,6 +72,7 @@ Tuna::Tuna()
     QSettings settings;
     m_Choice = settings.value(PREF_THEME, "pc").toString();
     m_PcTheme = settings.value(PREF_PC_THEME, "deepsea").toString();
+    m_AdjustToNetwork = settings.value(PREF_ADJUST, true).toBool();
     m_VirtualDisplay = settings.value(PREF_VIRTUAL_DISPLAY, true).toBool();
     m_DesktopOwnScreen = settings.value(PREF_DESKTOP_OWN_SCREEN, false).toBool();
     wearTheme();
@@ -135,6 +137,15 @@ void Tuna::themeFromPc(const QString& id)
             emit themeChanged();
         }
     }, Qt::QueuedConnection);
+}
+
+void Tuna::setAdjustToNetwork(bool on)
+{
+    if (m_AdjustToNetwork != on) {
+        m_AdjustToNetwork = on;
+        QSettings().setValue(PREF_ADJUST, on);
+        emit settingsChanged();
+    }
 }
 
 void Tuna::setVirtualDisplay(bool on)

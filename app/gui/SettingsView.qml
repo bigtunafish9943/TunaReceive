@@ -135,6 +135,20 @@ Flickable {
                 CheckBox {
                     width: parent.width
                     hoverEnabled: true
+                    text: qsTr("Adjust the picture quality to the connection")
+                    font.pointSize: 12
+                    checked: Tuna.adjustToNetwork
+                    onToggled: Tuna.adjustToNetwork = checked
+
+                    ToolTip.delay: 1000
+                    ToolTip.timeout: 8000
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Lowers the bitrate when the Wi-Fi or network struggles, and brings it back once it's clean. Needs TunaStream on the PC.")
+                }
+
+                CheckBox {
+                    width: parent.width
+                    hoverEnabled: true
                     text: qsTr("Give games a screen of their own on the PC")
                     font.pointSize: 12
                     checked: Tuna.virtualDisplay
