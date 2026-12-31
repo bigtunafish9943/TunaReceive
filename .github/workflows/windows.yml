@@ -29,12 +29,13 @@ jobs:
         with:
           submodules: recursive
 
-      # Counts up by itself, so an installed copy can tell a newer one
+      # Counts up by itself, so an installed copy can tell a newer one. Test builds from elsewhere
+      # are 0.1, so the first release is newer than any of them.
       - name: Version
         shell: bash
         run: |
-          echo "0.1.${{ github.run_number }}" > app/version.txt
-          echo "VERSION=0.1.${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "${{ github.repository == 'bigtunafish9943/TunaReceive-Windows' && '1.0' || '0.1' }}.${{ github.run_number }}" > app/version.txt
+          echo "VERSION=${{ github.repository == 'bigtunafish9943/TunaReceive-Windows' && '1.0' || '0.1' }}.${{ github.run_number }}" >> "$GITHUB_ENV"
 
       - name: Libraries
         run: powershell ./setup-deps.ps1
@@ -92,7 +93,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      VERSION: 0.1.${{ github.run_number }}
+      VERSION: ${{ github.repository == 'bigtunafish9943/TunaReceive-Windows' && '1.0' || '0.1' }}.${{ github.run_number }}
     steps:
       - uses: actions/download-artifact@v7
         with:
