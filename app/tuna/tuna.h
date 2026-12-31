@@ -25,6 +25,7 @@ class Tuna : public QObject
     Q_PROPERTY(QColor text READ text NOTIFY themeChanged)
     Q_PROPERTY(QColor textSecondary READ textSecondary NOTIFY themeChanged)
 
+    Q_PROPERTY(bool sayFocus READ sayFocus CONSTANT)
     Q_PROPERTY(QStringList themeNames READ themeNames CONSTANT)
     Q_PROPERTY(int themeIndex READ themeIndex WRITE setThemeIndex NOTIFY themeChanged)
 
@@ -45,6 +46,8 @@ public:
     QColor blue() const { return colour(6); }
     QColor text() const { return colour(7); }
     QColor textSecondary() const { return colour(8); }
+
+    bool sayFocus() const { return qEnvironmentVariableIsSet("TUNA_SAY_FOCUS"); }
 
     /// "Same as the PC", "Seasonal", then each theme.
     QStringList themeNames() const;

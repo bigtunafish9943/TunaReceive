@@ -53,8 +53,8 @@ jobs:
         shell: cmd
         run: |
           set "PATH=${{ runner.workspace }}\Qt\%QT_VERSION%\msvc2022_64\bin;%PATH%"
-          scripts\build-arch.bat Release x64 || exit /b 1
-          scripts\generate-bundle.bat Release || exit /b 1
+          call scripts\build-arch.bat Release x64 || exit /b 1
+          call scripts\generate-bundle.bat Release || exit /b 1
 
       - name: Open it and look
         shell: powershell
@@ -78,7 +78,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: TunaReceive-Windows
-          path: build/installer-release/TunaReceive*
+          path: build/installer-*release/TunaReceive*
           if-no-files-found: error
 
   publish:
@@ -100,7 +100,7 @@ jobs:
           path: out
       - name: Release
         run: |
-          cd out; ls -la
+          mkdir ready; find out -type f -name 'TunaReceive*' -exec mv {} ready/ \;; cd ready; ls -la
           mv TunaReceivePortable-x64-*.zip "TunaReceive-${VERSION}-portable.zip"
           mv TunaReceiveSetup-*.exe "TunaReceive-${VERSION}-setup.exe"
           {

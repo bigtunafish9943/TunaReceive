@@ -23,6 +23,9 @@ ApplicationWindow {
     width: 1280
     height: 760
     title: "TunaReceive"
+
+    // For the tests: where the keyboard is
+    onActiveFocusItemChanged: if (Tuna.sayFocus) console.info("Focus:", activeFocusItem, activeFocusItem && activeFocusItem.title ? activeFocusItem.title : "", activeFocusItem && activeFocusItem.text ? activeFocusItem.text : "")
     color: Tuna.navy
 
     Material.accent: Tuna.accent
@@ -421,13 +424,17 @@ ApplicationWindow {
                 visible: false
 
                 onClicked: {
-                    if (SystemProperties.hasBrowser) {
+                    if (AutoUpdateChecker.canInstall()) {
+                        updateDialog.open()
+                    }
+                    else if (SystemProperties.hasBrowser) {
                         Qt.openUrlExternally(browserUrl);
                     }
                 }
 
                 function updateAvailable(version, url)
                 {
+                    updateDialog.version = version
                     ToolTip.text = qsTr("Update available for TunaReceive: Version %1").arg(version)
                     updateButton.browserUrl = url
                     updateButton.visible = true
@@ -510,6 +517,43 @@ ApplicationWindow {
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Settings") + (settingsShortcut.nativeText ? (" ("+settingsShortcut.nativeText+")") : "")
             }
+        }
+    }
+
+    NavigableMessageDialog {
+        id: updateDialog
+        property string version
+        text: qsTr("TunaReceive %1 is out. Update now? TunaReceive closes while its setup program runs.").arg(version)
+        standardButtons: Dialog.Yes | Dialog.No
+        onAccepted: {
+            updatingDialog.percent = 0
+            updatingDialog.open()
+            AutoUpdateChecker.install()
+        }
+    }
+
+    NavigableMessageDialog {
+        id: updatingDialog
+        property int percent
+        text: qsTr("Downloading the new version: %1%").arg(percent)
+        showSpinner: true
+        standardButtons: Dialog.Cancel
+        onRejected: AutoUpdateChecker.cancelInstall()
+    }
+
+    ErrorMessageDialog {
+        id: updateFailedDialog
+        helpText: ""
+    }
+
+    Connections {
+        target: AutoUpdateChecker
+        function onInstallProgress(percent) { updatingDialog.percent = percent }
+        function onInstallStarted() { Qt.quit() }
+        function onInstallFailed(text) {
+            updatingDialog.close()
+            updateFailedDialog.text = text
+            updateFailedDialog.open()
         }
     }
 

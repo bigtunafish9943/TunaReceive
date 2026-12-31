@@ -1,10 +1,13 @@
 #include "autoupdatechecker.h"
 
 #include <QNetworkReply>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
-#include <QSysInfo>
+#include <QProcess>
 #include <QTextStream>
 
 #include <utility>
@@ -59,21 +62,6 @@ void AutoUpdateChecker::start()
 #endif
 }
 
-QString AutoUpdateChecker::getPlatform()
-{
-#if defined(STEAM_LINK)
-    return QStringLiteral("steamlink");
-#elif defined(APP_IMAGE)
-    return QStringLiteral("appimage");
-#elif defined(Q_OS_DARWIN) && QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    // Qt 6 changed this from 'osx' to 'macos'. Use the old one
-    // to be consistent (and not require another entry in the manifest).
-    return QStringLiteral("osx");
-#else
-    return QSysInfo::productType();
-#endif
-}
-
 void AutoUpdateChecker::handleUpdateCheckRequestFinished(QNetworkReply* reply)
 {
     Q_ASSERT(reply->isFinished());
@@ -114,6 +102,17 @@ void AutoUpdateChecker::handleUpdateCheckRequestFinished(QNetworkReply* reply)
         if (QVersionNumber::compare(m_CurrentVersion.normalized(),
                                     QVersionNumber::fromString(latestVersion).normalized()) < 0) {
             qInfo() << "Update available:" << latestVersion;
+            if (!QFile::exists(QDir::currentPath() + "/portable.dat")) {
+                for (const QJsonValue& asset : release["assets"].toArray()) {
+                    const QString url = asset["browser_download_url"].toString();
+                    const QString digest = asset["digest"].toString();
+                    if (url.startsWith("https://github.com/bigtunafish9943/TunaReceive-Windows/releases/download/") &&
+                            url.endsWith("-setup.exe") && digest.startsWith("sha256:")) {
+                        m_SetupUrl = url;
+                        m_SetupSha256 = QByteArray::fromHex(digest.mid(7).toLatin1());
+                    }
+                }
+            }
             emit onUpdateAvailable(latestVersion, page);
         }
     }
@@ -121,4 +120,61 @@ void AutoUpdateChecker::handleUpdateCheckRequestFinished(QNetworkReply* reply)
         qWarning() << "Update checking failed with error:" << reply->error();
         reply->deleteLater();
     }
+}
+
+void AutoUpdateChecker::install()
+{
+    if (m_SetupUrl.isEmpty() || m_Setup != nullptr) {
+        return;
+    }
+    auto* nam = new QNetworkAccessManager(this);
+    nam->setStrictTransportSecurityEnabled(true);
+    // GitHub hands downloads on to its file servers
+    nam->setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
+    m_Setup = nam->get(QNetworkRequest(QUrl(m_SetupUrl)));
+    connect(m_Setup, &QNetworkReply::downloadProgress, this, [this](qint64 got, qint64 total) {
+        if (total > 0) {
+            emit installProgress(int(got * 100 / total));
+        }
+    });
+    connect(m_Setup, &QNetworkReply::finished, this, &AutoUpdateChecker::setupArrived);
+}
+
+void AutoUpdateChecker::cancelInstall()
+{
+    if (m_Setup != nullptr) {
+        QNetworkReply* reply = m_Setup;
+        m_Setup = nullptr;
+        reply->disconnect(this);
+        reply->abort();
+        reply->manager()->deleteLater();
+    }
+}
+
+void AutoUpdateChecker::setupArrived()
+{
+    QNetworkReply* reply = m_Setup;
+    m_Setup = nullptr;
+    reply->manager()->deleteLater();
+    if (reply->error() != QNetworkReply::NoError) {
+        emit installFailed(tr("The new version couldn't be downloaded: %1").arg(reply->errorString()));
+        return;
+    }
+    const QByteArray setup = reply->readAll();
+    if (m_SetupSha256.size() != 32 || QCryptographicHash::hash(setup, QCryptographicHash::Sha256) != m_SetupSha256) {
+        emit installFailed(tr("What was downloaded isn't what GitHub has on record, so it wasn't started. Try again later."));
+        return;
+    }
+    const QString path = QDir::temp().filePath("TunaReceive-setup.exe");
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(setup) != setup.size()) {
+        emit installFailed(tr("The new version couldn't be saved. Is the disk full?"));
+        return;
+    }
+    file.close();
+    if (!QProcess::startDetached(path, {})) {
+        emit installFailed(tr("Windows didn't start the setup program."));
+        return;
+    }
+    emit installStarted();
 }

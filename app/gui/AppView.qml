@@ -94,9 +94,16 @@ CenteredGridView {
             Repeater {
                 model: [qsTr("Your week"), qsTr("Test the connection"), qsTr("Put the PC to sleep"), qsTr("More")]
                 Button {
+                    id: tool
                     flat: true
                     text: modelData
                     font.capitalization: Font.MixedCase
+                    background: Rectangle {
+                        radius: 10
+                        color: tool.down || tool.hovered || tool.activeFocus ? Tuna.deep : "transparent"
+                        border.width: tool.activeFocus ? 2 : 0
+                        border.color: Tuna.accent
+                    }
                     onClicked: {
                         if (index === 0) {
                             appModel.pc.askWeek()

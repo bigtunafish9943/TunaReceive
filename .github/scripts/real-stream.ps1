@@ -44,6 +44,12 @@ function Press([byte[]]$keys) {
     foreach ($k in $keys) { [Win]::Key($k, $false); Start-Sleep -Milliseconds 30 }
     Start-Sleep -Milliseconds 700
 }
+function Click([int]$x, [int]$y) {
+    [Win]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 200
+    [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep 1
+}
+function Down([int]$times) { foreach ($i in 1..$times) { Press @(0x28) } }
 function Front($process) {
     $process.Refresh()
     [Win]::Key(0x12, $true); [Win]::SetForegroundWindow($process.MainWindowHandle) | Out-Null; [Win]::Key(0x12, $false)
@@ -94,6 +100,7 @@ $games = Said "$work\list.txt"
 Check 'the games are listed' (($games -match '^Desktop').Count -gt 0)
 if ($script:failed) { Tail 'pairing' (Said "$work\pair.txt"); Tail 'games' $games; Tail 'TunaStream' (Said "$work\host.txt") }
 
+$env:TUNA_SAY_FOCUS = '1'
 # The app itself: the PC, then its games with the desktop on top
 $app = Start-Process $exe -PassThru -RedirectStandardError "$work\app.txt" -RedirectStandardOutput "$work\app.txt.out"
 Start-Sleep 12
@@ -104,10 +111,13 @@ Picture 'pcs'
 Press @(0x28); Press @(0x0D)
 Start-Sleep 5
 Picture 'games'
-Press @(0x28); Press @(0x26); Picture 'games-up'
+Press @(0x28); Picture 'games-down'
+Press @(0x26); Picture 'games-up'
 Press @(0x0D); Start-Sleep 3; Picture 'week'
 Press @(0x0D); Press @(0x26); Picture 'desktop-button'
+Click 1002 61; Start-Sleep 1; Picture 'settings'
 Stop-Process -Id $app.Id -Force
+(Said "$work\app.txt") | Select-String 'Focus:' | ForEach-Object { "$_" } | Write-Host
 $wrong = (Said "$work\app.txt") | Select-String -Pattern 'qrc:/gui.*(Error|is not|Unable|undefined|Cannot)'
 Check 'the screens have no complaints' (!$wrong)
 if ($wrong) { Tail 'complaints' $wrong }
@@ -133,16 +143,34 @@ if ($going) {
     $shots = @(Get-ChildItem "$([Environment]::GetFolderPath('MyPictures'))\TunaReceive" -ErrorAction SilentlyContinue)
     Check 'the screenshot is in Pictures' ($shots.Count -eq 1 -and $shots[0].Length -gt 5000)
     $shots | ForEach-Object { Write-Host "$($_.Name) $($_.Length)" }
+    Press $menu; Down 5; Press @(0x0D); Start-Sleep 3; Picture 'invite'; Press @(0x0D)
     Set-Clipboard 'from here to there'
-    Press $menu; Press @(0x26); Press @(0x26); Picture 'menu-end'; Press @(0x1B)
+    Press $menu; Down 6; Press @(0x0D); Start-Sleep 2; Picture 'copied'
+    Press $menu; Down 8; Press @(0x0D); Picture 'commands'; Press @(0x1B); Picture 'back-to-menu'
+    Press @(0x26); Press @(0x0D); Picture 'more'; Press @(0x0D); Start-Sleep 3; Picture 'full-screen'
+    Press $menu; Press @(0x26); Press @(0x0D); Press @(0x0D); Start-Sleep 3; Picture 'window-again'
+    Check 'the stream is still running' (!$stream.HasExited)
     Press $menu; Press @(0x0D)
     Check 'Leave ends the stream' ($stream.WaitForExit(20000))
 }
 if (!$stream.HasExited) { Stop-Process -Id $stream.Id -Force }
+
+# The PC goes away in the middle of a stream
+$cut = Start-Process $exe -ArgumentList 'stream', '127.0.0.1', 'Desktop', '--resolution', '1280x720', '--fps', '30',
+    '--display-mode', 'windowed', '--video-codec', 'H.264', '--video-decoder', 'software', '--no-hdr' `
+    -PassThru -RedirectStandardError "$work\cut.txt" -RedirectStandardOutput "$work\cut.txt.out"
+Start-Sleep 20
+$running = !$cut.HasExited
+Stop-Process -Id $tuna.Id -Force
+Start-Sleep 20
+Picture 'pc-gone'
+Check 'it copes when the PC goes away' ($running -and (!$cut.HasExited -or $cut.ExitCode -eq 0))
+Tail 'the PC going away' ((Said "$work\cut.txt") | Where-Object { $_ -notmatch 'FFmpeg:|WoL' }) 15
+if (!$cut.HasExited) { Stop-Process -Id $cut.Id -Force }
+
 $host_said = Said "$work\host.txt"
 if (Test-Path "$config\tunastream.log") { $host_said = Get-Content "$config\tunastream.log" }
 Tail 'the stream' ((Said "$work\stream.txt") | Where-Object { $_ -notmatch 'FFmpeg:' }) 90
-Tail 'TunaStream' $host_said 70
-Stop-Process -Id $tuna.Id -Force
+Tail 'TunaStream' ($host_said | Where-Object { $_ -notmatch 'libx264' }) 70
 Write-Host "$($script:failed) failed"
 if ($script:failed) { exit 1 }
