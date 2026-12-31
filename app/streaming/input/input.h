@@ -193,6 +193,18 @@ public:
     void setAbsoluteMouseMode(bool absolute) { m_AbsoluteMouseMode = absolute; }
     bool absoluteMouseMode() const { return m_AbsoluteMouseMode; }
 
+    /// The mouse points as it does here, and in full screen the Windows key, Alt+Tab and the like
+    /// go to the PC. Before the window is there.
+    void useForDesktop()
+    {
+        m_AbsoluteMouseMode = true;
+        if (m_CaptureSystemKeysMode == StreamingPreferences::CSK_OFF) {
+            m_CaptureSystemKeysMode = StreamingPreferences::CSK_FULLSCREEN;
+        }
+    }
+    bool sendsSystemKeys() const { return m_CaptureSystemKeysMode != StreamingPreferences::CSK_OFF; }
+    void toggleSystemKeys() { performSpecialKeyCombo(KeyComboToggleKeyboardGrab); }
+
     /// Every key, button and stick up, as far as the PC is concerned.
     void letGoOfEverything();
 

@@ -1,6 +1,8 @@
 #include "streamingpreferences.h"
 #include "utils.h"
 
+#include <QGuiApplication>
+#include <QScreen>
 #include <QSettings>
 #include <QTranslator>
 #include <QCoreApplication>
@@ -122,9 +124,21 @@ void StreamingPreferences::reload()
     }
 #endif
 
-    width = settings.value(SER_WIDTH, 1920).toInt();
-    height = settings.value(SER_HEIGHT, 1080).toInt();
-    fps = settings.value(SER_FPS, 60).toInt();
+    // Until they're chosen, this PC's own screen: its size up to 4K, and its rate up to 120 Hz
+    int screenWidth = 1920, screenHeight = 1080, screenHz = 60;
+    if (qobject_cast<QGuiApplication*>(QCoreApplication::instance()) != nullptr && QGuiApplication::primaryScreen() != nullptr) {
+        const QScreen* screen = QGuiApplication::primaryScreen();
+        const QSize size = (QSizeF(screen->size()) * screen->devicePixelRatio()).toSize();
+        if (size.width() >= 1280 && size.height() >= 720 && size.width() <= 3840 && size.height() <= 2400) {
+            // Video sizes are even
+            screenWidth = size.width() & ~1;
+            screenHeight = size.height() & ~1;
+        }
+        screenHz = qRound(screen->refreshRate()) >= 118 ? 120 : qRound(screen->refreshRate()) >= 88 ? 90 : 60;
+    }
+    width = settings.value(SER_WIDTH, screenWidth).toInt();
+    height = settings.value(SER_HEIGHT, screenHeight).toInt();
+    fps = settings.value(SER_FPS, screenHz).toInt();
     enableYUV444 = settings.value(SER_YUV444, false).toBool();
     bitrateKbps = settings.value(SER_BITRATE, getDefaultBitrate(width, height, fps, enableYUV444)).toInt();
     unlockBitrate = settings.value(SER_UNLOCK_BITRATE, false).toBool();

@@ -7,6 +7,17 @@ ItemDelegate {
     property GridView grid
 
     property bool framed: false
+
+    // The first arrow key only shows where the keyboard is
+    function beginHere()
+    {
+        if (grid.currentIndex >= 0) {
+            return false
+        }
+        grid.currentIndex = 0
+        return true
+    }
+
     highlighted: grid.activeFocus && grid.currentItem === this
 
     background: Rectangle {
@@ -18,15 +29,18 @@ ItemDelegate {
     }
 
     Keys.onLeftPressed: {
-        grid.moveCurrentIndexLeft()
+        if (!beginHere()) grid.moveCurrentIndexLeft()
     }
     Keys.onRightPressed: {
-        grid.moveCurrentIndexRight()
+        if (!beginHere()) grid.moveCurrentIndexRight()
     }
     Keys.onDownPressed: {
-        grid.moveCurrentIndexDown()
+        if (!beginHere()) grid.moveCurrentIndexDown()
     }
     Keys.onUpPressed: {
+        if (grid.currentIndex < 0) {
+            grid.currentIndex = 0
+        }
         grid.moveCurrentIndexUp()
 
         // If we've reached the top of the grid, move focus to the toolbar

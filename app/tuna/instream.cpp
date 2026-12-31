@@ -164,9 +164,11 @@ void InStream::drawDetails(const VIDEO_STATS& stats, const Companion::Second& no
     QString fps = QObject::tr("%1 now").arg(one(now.fps)) + comma + QObject::tr("%1 on average").arg(one(m_Seconds > 0 ? m_FpsSum / m_Seconds : 0)) +
             comma + QObject::tr("set to %1").arg(stream.fps);
     if (pc["fps"].toDouble() > 0) {
-        fps += comma + QObject::tr("the game at %1").arg(one(pc["fps"].toDouble()));
+        fps += comma + (m_Session->m_Desktop ? QObject::tr("the PC's screen at %1") : QObject::tr("the game at %1")).arg(one(pc["fps"].toDouble()));
     }
-    lines.append({QObject::tr("Frame rate"), fps, now.fps >= stream.fps * 0.95 ? good : now.fps >= stream.fps * 0.8 ? fair : poor});
+    // A screen that stands still has fewer frames to send, and that's no fault of the stream
+    const double due = pc["fps"].toDouble() > 0 ? qMin<double>(stream.fps, pc["fps"].toDouble()) : stream.fps;
+    lines.append({QObject::tr("Frame rate"), fps, now.fps >= due * 0.95 ? good : now.fps >= due * 0.8 ? fair : poor});
     lines.append({QObject::tr("Delay"), QObject::tr("%1 ms from the PC's screen to this one").arg(qRound(now.latencyMs)) + comma +
                   QObject::tr("network %1 ms").arg(now.rtt) + comma + QObject::tr("decoding %1 ms").arg(one(now.decodeMs))});
     const QColor steady = late < 1 && m_LossSeconds == 0 ? good : late < 5 ? fair : poor;
@@ -543,6 +545,9 @@ void InStream::moreMenu()
     const bool absolute = input->absoluteMouseMode();
     rows.append({absolute ? QObject::tr("Mouse for games") : QObject::tr("Mouse for the desktop"),
                  [input, absolute]() { input->setAbsoluteMouseMode(!absolute); }, QStringLiteral("Ctrl + Alt + Shift + M")});
+    const bool sends = input->sendsSystemKeys();
+    rows.append({sends ? QObject::tr("Windows key and Alt+Tab for this PC") : QObject::tr("Windows key and Alt+Tab for the other PC"),
+                 [input]() { input->toggleSystemKeys(); }, QStringLiteral("Ctrl + Alt + Shift + K")});
     m_Menu.open(QObject::tr("More"), rows, QString(), [this]() { openMenu(); });
 }
 

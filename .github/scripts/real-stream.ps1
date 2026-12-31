@@ -143,6 +143,7 @@ if ($going) {
     $shots = @(Get-ChildItem "$([Environment]::GetFolderPath('MyPictures'))\TunaReceive" -ErrorAction SilentlyContinue)
     Check 'the screenshot is in Pictures' ($shots.Count -eq 1 -and $shots[0].Length -gt 5000)
     $shots | ForEach-Object { Write-Host "$($_.Name) $($_.Length)" }
+    Press $menu; Click 428 260; Start-Sleep 2; Picture 'by-mouse'; Press $menu; Click 428 260
     Press $menu; Down 5; Press @(0x0D); Start-Sleep 3; Picture 'invite'; Press @(0x0D)
     Set-Clipboard 'from here to there'
     Press $menu; Down 6; Press @(0x0D); Start-Sleep 2; Picture 'copied'

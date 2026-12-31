@@ -172,7 +172,8 @@ void Session::handleConnectionTerminated(int errorCode)
 
         // We'll assume large errors are hex values
         bool hexError = errorCode < -1000 || errorCode > 1000;
-        emit displayLaunchError(tr("Connection terminated") + "\n\n" +
+        emit displayLaunchError(tr("The connection to the PC was lost.") + "\n\n" +
+                                tr("It may have gone to sleep or shut down, or the network couldn't keep up for a moment. What was open there keeps running, so start it again to carry on.") + "\n\n" +
                                 tr("Error code: %1").arg(hexError ? QString::asprintf("%08x", (unsigned int)errorCode) :
                                                                     QString::number(errorCode)));
         break;
@@ -1946,7 +1947,7 @@ void Session::start()
     // NB: m_InputHandler must be initialize before starting the connection.
     m_InputHandler = new SdlInputHandler(*m_Preferences, m_StreamConfig.width, m_StreamConfig.height);
     if (m_Desktop) {
-        m_InputHandler->setAbsoluteMouseMode(true);
+        m_InputHandler->useForDesktop();
     }
 
     // Kick off the async connection thread then return to the caller to pump the event loop
