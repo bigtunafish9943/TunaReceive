@@ -1,0 +1,60 @@
+name: TunaReceive for Windows
+on:
+  push:
+    branches: ['claude/windows', 'main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      QT_VERSION: 6.12.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Libraries
+        run: powershell ./setup-deps.ps1
+
+      - name: Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          cache: true
+          set-env: false
+          add-tools-to-path: false
+          tools: tools_qtcreator_gui
+          version: ${{ env.QT_VERSION }}
+          aqtsource: 'git+https://github.com/miurahr/aqtinstall.git@073e34d7c2ab4ae6961ed7cca690b3abd5ba5a7e'
+
+      - name: Build
+        shell: cmd
+        run: |
+          set "PATH=${{ runner.workspace }}\Qt\%QT_VERSION%\msvc2022_64\bin;%PATH%"
+          scripts\build-arch.bat Release x64
+
+      - name: Open it and look
+        shell: powershell
+        run: ./.github/scripts/open-and-look.ps1 -Dir build/deploy-x64-release
+
+      - name: Keep the app
+        uses: actions/upload-artifact@v7
+        with:
+          name: TunaReceive-Windows-x64
+          path: build/deploy-x64-release/*
+          if-no-files-found: error
+
+      - name: Keep the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: TunaReceive-Windows-x64-installer
+          path: build/build-x64-release/TunaReceive.msi
+          if-no-files-found: error
