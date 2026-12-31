@@ -2072,7 +2072,7 @@ int FFmpegVideoDecoder::submitDecodeUnit(PDECODE_UNIT du)
     // Flip stats windows roughly every second
     if (LiGetMicroseconds() > m_ActiveWndVideoStats.measurementStartUs + 1000000) {
         // Update overlay stats if it's enabled
-        if (Session::get()->getOverlayManager().isOverlayEnabled(Overlay::OverlayDebug)) {
+        if (Session::get()->inStream() == nullptr && Session::get()->getOverlayManager().isOverlayEnabled(Overlay::OverlayDebug)) {
             VIDEO_STATS lastTwoWndStats = {};
             addVideoStats(m_LastWndVideoStats, lastTwoWndStats);
             addVideoStats(m_ActiveWndVideoStats, lastTwoWndStats);
@@ -2085,6 +2085,7 @@ int FFmpegVideoDecoder::submitDecodeUnit(PDECODE_UNIT du)
         }
 
         if (InStream* tuna = Session::get()->inStream()) {
+            m_ActiveWndVideoStats.videoMegabitsPerSec = m_BwTracker.GetAverageMbps();
             tuna->videoSecond(m_ActiveWndVideoStats, m_SlowFrames, m_VideoFormat);
         }
         m_SlowFrames = 0;

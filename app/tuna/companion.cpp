@@ -13,9 +13,15 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QXmlStreamReader>
 
 #include <cmath>
+
+#ifdef Q_OS_WIN32
+#include <windows.h>
+#include <mmsystem.h>
+#endif
 
 #define REPORT_EVERY_SECONDS 5
 
@@ -39,7 +45,13 @@ Companion::Companion(NvComputer* computer, bool adjustToNetwork, const Stream& s
     m_Http->moveToThread(&m_Thread);
     moveToThread(&m_Thread);
     m_Thread.start();
-    onThread([this]() { readCommands(); });
+    m_PcAddress = m_Http->address().address();
+    onThread([this]() {
+        readCommands();
+        const TunaNetwork network = TunaNetwork::read(m_PcAddress);
+        QMutexLocker lock(&m_Lock);
+        m_Network = network;
+    });
 }
 
 Companion::~Companion()
@@ -105,6 +117,12 @@ QStringList Companion::commands()
 {
     QMutexLocker lock(&m_Lock);
     return m_Commands;
+}
+
+TunaNetwork Companion::network()
+{
+    QMutexLocker lock(&m_Lock);
+    return m_Network;
 }
 
 QJsonObject Companion::pc()
@@ -196,6 +214,19 @@ void Companion::report(const Second& figures)
         late += pct;
     }
     const auto average = [this](double sum, int digits) { return QString::number(sum / m_RecentSeconds, 'f', digits); };
+    if (++m_Reports % 6 == 0) {
+        const TunaNetwork network = TunaNetwork::read(m_PcAddress);
+        QMutexLocker lock(&m_Lock);
+        m_Network = network;
+    }
+    const TunaNetwork net = network();
+    QString link;
+    if (!net.kind.isEmpty()) {
+        link = "&net=" + net.kind + "&link=" + QString::number(net.linkMbps);
+        if (net.signal >= 0) {
+            link += "&signal=" + QString::number(net.signal);
+        }
+    }
     const QString query = "loss=" + average(m_Recent.lossPct, 2) +
             "&slow=" + average(m_Recent.slowPct, 1) +
             "&fps=" + average(m_Recent.fps, 1) +
@@ -210,7 +241,7 @@ void Companion::report(const Second& figures)
             "&codec=" + m_Stream.codec +
             "&bits=" + QString::number(m_Stream.bits) +
             "&rtt=" + QString::number(figures.rtt) +
-            "&rttvar=" + QString::number(figures.rttVariance);
+            "&rttvar=" + QString::number(figures.rttVariance) + link;
     m_RecentSeconds = 0;
     m_Recent = Second();
 
@@ -243,7 +274,73 @@ void Companion::hear(const QByteArray& answer)
         if (!text.isEmpty()) {
             m_Say(text, 7000);
         }
+        const QString sound = message["sound"].toString();
+        if (!sound.isEmpty()) {
+            playSound(sound);
+        }
     }
+}
+
+void Companion::playSound(const QString& name)
+{
+#ifdef Q_OS_WIN32
+    try {
+        QUrlQuery query;
+        query.addQueryItem("name", name);
+        const QByteArray bytes = ask("tuna/sound", query.toString(QUrl::FullyEncoded), nullptr, 15000);
+        // Windows plays WAV and MP3 by itself, from a file
+        mciSendStringW(L"close tunasound", nullptr, 0, nullptr);
+        const QString path = QDir::toNativeSeparators(QDir::temp().filePath(
+                bytes.startsWith("RIFF") ? "TunaReceive-sound.wav" : "TunaReceive-sound.mp3"));
+        QFile file(path);
+        if (bytes.isEmpty() || !file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) {
+            return;
+        }
+        file.close();
+        const QString open = QStringLiteral("open \"%1\" type mpegvideo alias tunasound").arg(path);
+        if (mciSendStringW(reinterpret_cast<const wchar_t*>(open.utf16()), nullptr, 0, nullptr) == 0) {
+            mciSendStringW(L"play tunasound", nullptr, 0, nullptr);
+        }
+    } catch (const NotThere&) {
+    } catch (const std::exception& e) {
+        qWarning() << "Sound:" << e.what();
+    }
+#else
+    Q_UNUSED(name)
+#endif
+}
+
+void Companion::shareClipboard(const QString& ours)
+{
+    onThread([this, ours]() {
+        if (ours.isEmpty() || ours == m_SharedClipboard) {
+            return;
+        }
+        try {
+            const QByteArray body = ours.toUtf8();
+            ask("actions/clipboard", "type=text", &body);
+            m_SharedClipboard = ours;
+        } catch (const NotThere&) {
+        } catch (const std::exception& e) {
+            qWarning() << "Clipboard:" << e.what();
+        }
+    });
+}
+
+void Companion::fetchClipboardQuietly(std::function<void(const QString&)> got)
+{
+    onThread([this, got]() {
+        try {
+            const QString text = QString::fromUtf8(ask("actions/clipboard", "type=text"));
+            if (!text.isEmpty() && text != m_SharedClipboard) {
+                m_SharedClipboard = text;
+                got(text);
+            }
+        } catch (const NotThere&) {
+        } catch (const std::exception& e) {
+            qWarning() << "Clipboard:" << e.what();
+        }
+    });
 }
 
 void Companion::saveReplay()

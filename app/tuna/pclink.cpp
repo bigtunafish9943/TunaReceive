@@ -5,11 +5,13 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutex>
 #include <QPointer>
 #include <QReadLocker>
 #include <QRegularExpression>
@@ -380,6 +382,68 @@ void PcLink::sendLog()
         } catch (const std::exception& e) {
             if (isNotThere(e)) {
                 text = tr("Sending logs needs a newer TunaStream on the PC.");
+            }
+        }
+        return [text](PcLink* self) { emit self->said(text); };
+    });
+}
+
+void PcLink::testConnection()
+{
+    ask([](NvHTTP& http) -> std::function<void(PcLink*)> {
+        QString problem = tr("TunaReceive couldn't reach the PC. Check that it's on and TunaStream is running, then try again.");
+        try {
+            const auto fetch = [&http](int bytes) {
+                QUrlQuery query;
+                query.addQueryItem("bytes", QString::number(bytes));
+                return get(http, "tuna/speedtest", query, nullptr, 40000).size();
+            };
+            // The first gets the connection going, and isn't counted
+            fetch(4 * 1024 * 1024);
+            QElapsedTimer timer;
+            timer.start();
+            const qint64 bytes = fetch(32 * 1024 * 1024);
+            const int mbps = int(bytes * 8 / 1000 / qMax<qint64>(1, timer.elapsed()));
+            int signal = -1;
+            try {
+                const QJsonObject link = getJson(http, "tuna/network");
+                if (link["known"].toBool() && link["wifi"].toBool()) {
+                    signal = qMax(0, link["signal"].toInt());
+                }
+            } catch (const std::exception&) {
+                // An older TunaStream, or one that can't tell
+            }
+            if (mbps > 0) {
+                return [mbps, signal](PcLink* self) { emit self->speedReady(mbps, signal); };
+            }
+        } catch (const std::exception& e) {
+            const auto* reply = dynamic_cast<const QtNetworkReplyException*>(&e);
+            if (isNotThere(e)) {
+                problem = tr("The PC needs a newer TunaStream for this test.");
+            }
+            else if (reply != nullptr && reply->getError() == QNetworkReply::ServiceUnavailableError) {
+                problem = tr("A stream is running on the PC. End it, then try again.");
+            }
+        }
+        return [problem](PcLink* self) { emit self->said(problem); };
+    });
+}
+
+void PcLink::repairScreen()
+{
+    ask([](NvHTTP& http) -> std::function<void(PcLink*)> {
+        QString text = tr("The repair couldn't be started.");
+        try {
+            const QJsonObject out = getJson(http, "tuna/vdisplay/repair");
+            if (out["started"].toBool()) {
+                text = tr("The PC is setting its virtual screen up again. Give it a minute, then start a game.");
+            }
+            else if (!out["error"].toString().isEmpty()) {
+                text = out["error"].toString();
+            }
+        } catch (const std::exception& e) {
+            if (isNotThere(e)) {
+                text = tr("This needs a newer TunaStream on the PC.");
             }
         }
         return [text](PcLink* self) { emit self->said(text); };

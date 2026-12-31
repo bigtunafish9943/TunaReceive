@@ -30,6 +30,7 @@ class Tuna : public QObject
 
     Q_PROPERTY(bool virtualDisplay READ virtualDisplay WRITE setVirtualDisplay NOTIFY settingsChanged)
     Q_PROPERTY(bool adjustToNetwork READ adjustToNetwork WRITE setAdjustToNetwork NOTIFY settingsChanged)
+    Q_PROPERTY(bool shareClipboard READ shareClipboard WRITE setShareClipboard NOTIFY settingsChanged)
     Q_PROPERTY(bool desktopOwnScreen READ desktopOwnScreen WRITE setDesktopOwnScreen NOTIFY settingsChanged)
 
 public:
@@ -58,6 +59,8 @@ public:
     void setVirtualDisplay(bool on);
     bool desktopOwnScreen() const { return m_DesktopOwnScreen; }
     void setDesktopOwnScreen(bool on);
+    bool shareClipboard() const { return m_ShareClipboard; }
+    void setShareClipboard(bool on);
     bool adjustToNetwork() const { return m_AdjustToNetwork; }
     void setAdjustToNetwork(bool on);
 
@@ -77,4 +80,5 @@ private:
     std::atomic<bool> m_VirtualDisplay;
     std::atomic<bool> m_DesktopOwnScreen;
     std::atomic<bool> m_AdjustToNetwork;
+    std::atomic<bool> m_ShareClipboard;
 };

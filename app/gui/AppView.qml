@@ -5,6 +5,7 @@ import QtQuick.Controls.Material 2.2
 import AppModel 1.0
 import ComputerManager 1.0
 import SdlGamepadKeyNavigation 1.0
+import StreamingPreferences 1.0
 import Tuna 1.0
 
 CenteredGridView {
@@ -91,15 +92,26 @@ CenteredGridView {
             anchors.horizontalCenter: parent.horizontalCenter
 
             Repeater {
-                model: [qsTr("Your week"), qsTr("Put the PC to sleep"), qsTr("Send a log to the PC")]
+                model: [qsTr("Your week"), qsTr("Test the connection"), qsTr("Put the PC to sleep"), qsTr("More")]
                 Button {
                     flat: true
                     text: modelData
                     font.capitalization: Font.MixedCase
                     onClicked: {
-                        if (index === 0) appModel.pc.askWeek()
-                        else if (index === 1) sleepDialog.open()
-                        else appModel.pc.sendLog()
+                        if (index === 0) {
+                            appModel.pc.askWeek()
+                        }
+                        else if (index === 1) {
+                            testingDialog.open()
+                            appModel.pc.testConnection()
+                        }
+                        else if (index === 2) {
+                            sleepDialog.open()
+                        }
+                        else {
+                            moreMenu.initiator = this
+                            moreMenu.popup(this, 0, height)
+                        }
                     }
                     Keys.onReturnPressed: clicked()
                     Keys.onEnterPressed: clicked()
@@ -141,7 +153,36 @@ CenteredGridView {
             pcDialog.title = qsTr("Your last seven days")
             pcDialog.open()
         }
+        function onSpeedReady(mbps, pcSignal) {
+            if (!testingDialog.visible) {
+                return
+            }
+            testingDialog.close()
+
+            // Leaves room for the Wi-Fi to dip, and no higher than this size and frame rate can make good use of
+            var ceiling = 2 * StreamingPreferences.getDefaultBitrate(StreamingPreferences.width, StreamingPreferences.height,
+                                                                     StreamingPreferences.fps, StreamingPreferences.enableYUV444) / 1000
+            var fits = Math.max(5, Math.min(ceiling, Math.round(mbps * 0.4)))
+            var now = Math.round(StreamingPreferences.bitrateKbps / 1000)
+            var text = qsTr("The PC can send %1 Mbps to this one.").arg(mbps) + " "
+            if (Math.abs(fits - now) <= 1) {
+                pcDialog.title = qsTr("Connection test")
+                pcDialog.text = text + qsTr("Your bitrate of %1 Mbps already fits it.").arg(now) + wifiNote(pcSignal)
+                pcDialog.open()
+                return
+            }
+            speedDialog.fits = fits
+            speedDialog.text = text + (fits < now
+                    ? qsTr("A bitrate of %1 Mbps (you have %2) leaves room for the connection to dip without the stream stuttering.").arg(fits).arg(now)
+                    : qsTr("There's room for a sharper picture: %1 Mbps instead of %2.").arg(fits).arg(now)) + wifiNote(pcSignal) +
+                    "\n\n" + qsTr("Use %1 Mbps?").arg(fits)
+            speedDialog.open()
+        }
+        function wifiNote(pcSignal) {
+            return pcSignal < 0 ? "" : "\n\n" + qsTr("The PC is on Wi-Fi itself (signal %1%), so every frame crosses the air twice. A network cable from the PC to the router would help more than any setting here.").arg(pcSignal)
+        }
         function onSaid(text) {
+            testingDialog.close()
             // Not over a stream that has begun in the meantime
             if (appGrid.StackView.status === StackView.Active) {
                 pcDialog.title = ""
@@ -155,6 +196,44 @@ CenteredGridView {
         id: pcDialog
         standardButtons: Dialog.Ok
         imageSrc: "qrc:/res/fish.png"
+    }
+
+    NavigableMessageDialog {
+        id: testingDialog
+        text: qsTr("Measuring how fast the PC can send to this one. This takes a few seconds.")
+        showSpinner: true
+        standardButtons: Dialog.Cancel
+    }
+
+    NavigableMessageDialog {
+        id: speedDialog
+        property int fits
+        title: qsTr("Connection test")
+        standardButtons: Dialog.Yes | Dialog.No
+        onAccepted: {
+            StreamingPreferences.autoAdjustBitrate = false
+            StreamingPreferences.bitrateKbps = fits * 1000
+            StreamingPreferences.save()
+        }
+    }
+
+    NavigableMenu {
+        id: moreMenu
+        NavigableMenuItem {
+            text: qsTr("Repair the PC's virtual screen")
+            onTriggered: repairDialog.open()
+        }
+        NavigableMenuItem {
+            text: qsTr("Send a log to the PC")
+            onTriggered: appModel.pc.sendLog()
+        }
+    }
+
+    NavigableMessageDialog {
+        id: repairDialog
+        text: qsTr("Set up the PC's virtual screen again? For when games start on the PC's own screen, or won't start at all. The PC's screens may flicker.")
+        standardButtons: Dialog.Yes | Dialog.No
+        onAccepted: appModel.pc.repairScreen()
     }
 
     NavigableMessageDialog {

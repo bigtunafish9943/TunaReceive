@@ -8,10 +8,10 @@
 #include <memory>
 
 #include "SDL_compat.h"
+#include "companion.h"
 #include "menu.h"
 #include "streaming/video/decoder.h"
 
-class Companion;
 class Session;
 
 /**
@@ -58,6 +58,7 @@ private:
     void endStream();
     void endGame();
     bool controllerButton(const SDL_ControllerButtonEvent& event);
+    void drawDetails(const VIDEO_STATS& stats, const Companion::Second& now);
     void passButton(SDL_JoystickID which, Uint8 button, bool down);
     void toggleDetails();
 
@@ -79,5 +80,10 @@ private:
     std::atomic<int> m_SayRound {0};
     std::atomic<bool> m_WantPicture {false};
     std::atomic<int> m_Height {720};
-    int m_ToldFormat = 0;  // decoder thread only
+    // Decoder thread only
+    int m_ToldFormat = 0;
+    double m_FpsSum = 0;
+    int m_Seconds = 0;
+    int m_LossSeconds = 0;
+    QVector<double> m_Late;
 };

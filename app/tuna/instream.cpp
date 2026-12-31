@@ -126,6 +126,73 @@ void InStream::videoSecond(const VIDEO_STATS& stats, uint32_t slowFrames, int vi
     s.latencyMs = pcMs + rtt / 2.0 + s.decodeMs +
             (stats.renderedFrames > 0 ? (stats.totalPacerTimeUs + stats.totalRenderTimeUs) / 1000.0 / stats.renderedFrames : 0);
     m_Companion->second(s);
+
+    if (s.fps > 0) {
+        m_FpsSum += s.fps;
+        m_Seconds++;
+    }
+    if (s.lossPct > 0) {
+        m_LossSeconds++;
+    }
+    m_Late.append(s.slowPct);
+    if (m_Late.size() > 30) {
+        m_Late.removeFirst();
+    }
+    if (m_Session->m_OverlayManager.isOverlayEnabled(Overlay::OverlayDebug)) {
+        drawDetails(stats, s);
+    }
+}
+
+void InStream::drawDetails(const VIDEO_STATS& stats, const Companion::Second& now)
+{
+    const QColor good(0x4C, 0xD9, 0x7B), fair(0xFF, 0xC1, 0x4D), poor(0xFF, 0x6B, 0x5E);
+    const STREAM_CONFIGURATION& stream = m_Session->m_StreamConfig;
+    const QJsonObject pc = m_Companion->pc();
+    const auto one = [](double v) { return QString::number(v, 'f', 1); };
+    const QString comma = QStringLiteral(", ");
+
+    double late = 0;
+    for (double pct : m_Late) {
+        late += pct / m_Late.size();
+    }
+    const QString codec = m_ToldFormat & VIDEO_FORMAT_MASK_AV1 ? QStringLiteral("AV1") :
+                          m_ToldFormat & VIDEO_FORMAT_MASK_H265 ? QStringLiteral("HEVC") : QStringLiteral("H.264");
+
+    QVector<TunaDraw::Line> lines;
+    lines.append({QObject::tr("Picture"), QObject::tr("%1 × %2").arg(m_Session->m_ActiveVideoWidth).arg(m_Session->m_ActiveVideoHeight) + comma + codec +
+                  comma + (m_ToldFormat & VIDEO_FORMAT_MASK_10BIT ? QObject::tr("10-bit") : QObject::tr("8-bit"))});
+    QString fps = QObject::tr("%1 now").arg(one(now.fps)) + comma + QObject::tr("%1 on average").arg(one(m_Seconds > 0 ? m_FpsSum / m_Seconds : 0)) +
+            comma + QObject::tr("set to %1").arg(stream.fps);
+    if (pc["fps"].toDouble() > 0) {
+        fps += comma + QObject::tr("the game at %1").arg(one(pc["fps"].toDouble()));
+    }
+    lines.append({QObject::tr("Frame rate"), fps, now.fps >= stream.fps * 0.95 ? good : now.fps >= stream.fps * 0.8 ? fair : poor});
+    lines.append({QObject::tr("Delay"), QObject::tr("%1 ms from the PC's screen to this one").arg(qRound(now.latencyMs)) + comma +
+                  QObject::tr("network %1 ms").arg(now.rtt) + comma + QObject::tr("decoding %1 ms").arg(one(now.decodeMs))});
+    const QColor steady = late < 1 && m_LossSeconds == 0 ? good : late < 5 ? fair : poor;
+    lines.append({QObject::tr("How steady"), (steady == good ? QObject::tr("Steady") : steady == fair ? QObject::tr("A few hiccups") : QObject::tr("Choppy")) +
+                  ": " + QObject::tr("%1% of frames late in the last 30 s").arg(one(late)) + comma +
+                  QObject::tr("%1 s with lost video").arg(m_LossSeconds), steady});
+    lines.append({QObject::tr("Bitrate"), QObject::tr("%1 Mbps in use").arg(one(stats.videoMegabitsPerSec)) + comma +
+                  QObject::tr("allowed %1 of %2 Mbps").arg(qRound(m_Companion->currentKbps() / 1000.0)).arg(qRound(m_Companion->settingKbps() / 1000.0))});
+    const TunaNetwork network = m_Companion->network();
+    if (!network.kind.isEmpty()) {
+        QString text = network.kind == QLatin1String("wifi") ? QObject::tr("Wi-Fi") : QObject::tr("Wired");
+        if (network.signal >= 0) {
+            text += comma + QObject::tr("signal %1%").arg(network.signal);
+        }
+        if (network.linkMbps > 0) {
+            text += comma + QObject::tr("link %1 Mbps").arg(network.linkMbps);
+        }
+        lines.append({QObject::tr("This PC"), text});
+    }
+    if (!pc.isEmpty()) {
+        lines.append({QObject::tr("The other PC"), QObject::tr("encoding %1 ms").arg(one(pc["pcMsAvg"].toDouble())) + comma +
+                      QObject::tr("%1% repair data").arg(pc["fecPercent"].toInt())});
+    }
+    m_Session->m_OverlayManager.updateOverlayImage(Overlay::OverlayDebug,
+            TunaDraw::table(QObject::tr("Stream details"), lines, QObject::tr("Ctrl + Alt + Shift + S or View + R3 hides this"),
+                            TunaDraw::scaleFor(m_Height)));
 }
 
 bool InStream::handleEvent(const SDL_Event& event)
@@ -134,6 +201,20 @@ bool InStream::handleEvent(const SDL_Event& event)
         const std::unique_ptr<std::function<void()>> work(static_cast<std::function<void()>*>(event.user.data1));
         (*work)();
         return true;
+    }
+    if (event.type == SDL_WINDOWEVENT && Tuna::get()->shareClipboard()) {
+        if (event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
+            char* text = SDL_HasClipboardText() ? SDL_GetClipboardText() : nullptr;
+            if (text != nullptr) {
+                m_Companion->shareClipboard(QString::fromUtf8(text));
+                SDL_free(text);
+            }
+        }
+        else if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+            m_Companion->fetchClipboardQuietly([](const QString& text) {
+                onMain([text]() { SDL_SetClipboardText(text.toUtf8().constData()); });
+            });
+        }
     }
     if (event.type == SDL_CONTROLLERDEVICEREMOVED) {
         m_Held.remove(event.cdevice.which);

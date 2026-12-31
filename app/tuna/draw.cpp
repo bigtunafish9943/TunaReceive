@@ -53,6 +53,64 @@ QImage TunaDraw::card(const QString& text, double scale, bool small)
     return image;
 }
 
+QImage TunaDraw::table(const QString& title, const QVector<Line>& lines, const QString& hint, double scale)
+{
+    const auto px = [scale](double v) { return qRound(v * scale); };
+    Tuna* look = Tuna::get();
+    QFont plain(QStringLiteral("Segoe UI")), strong(QStringLiteral("Segoe UI")), small(QStringLiteral("Segoe UI"));
+    plain.setPixelSize(px(19));
+    strong.setPixelSize(px(21));
+    strong.setWeight(QFont::DemiBold);
+    small.setPixelSize(px(16));
+    const QFontMetrics plainMetrics(plain), strongMetrics(strong), smallMetrics(small);
+
+    int labels = 0, values = 0;
+    for (const Line& line : lines) {
+        labels = qMax(labels, plainMetrics.horizontalAdvance(line.label));
+        values = qMax(values, plainMetrics.horizontalAdvance(line.value) + (line.colour.isValid() ? px(20) : 0));
+    }
+    const int pad = px(18), gap = px(22);
+    const int width = qMax(labels + gap + values, qMax(strongMetrics.horizontalAdvance(title), smallMetrics.horizontalAdvance(hint))) + 2 * pad;
+    const int height = 2 * px(13) + strongMetrics.lineSpacing() + px(4) + int(lines.size()) * plainMetrics.lineSpacing() + px(4) + smallMetrics.lineSpacing();
+
+    QImage image(width, height, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter p(&image);
+    p.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
+    QColor back = look->navy();
+    back.setAlpha(215);
+    p.setBrush(back);
+    p.setPen(QPen(look->surfaceBorder(), qMax(1.0, 1.5 * scale)));
+    const double inset = qMax(1.0, scale);
+    p.drawRoundedRect(QRectF(image.rect()).adjusted(inset, inset, -inset, -inset), 14 * scale, 14 * scale);
+
+    int y = px(13);
+    p.setFont(strong);
+    p.setPen(look->text());
+    p.drawText(pad, y + strongMetrics.ascent(), title);
+    y += strongMetrics.lineSpacing() + px(4);
+    p.setFont(plain);
+    for (const Line& line : lines) {
+        p.setPen(look->textSecondary());
+        p.drawText(pad, y + plainMetrics.ascent(), line.label);
+        int x = pad + labels + gap;
+        if (line.colour.isValid()) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(line.colour);
+            p.drawEllipse(QPointF(x + 6 * scale, y + plainMetrics.height() / 2.0), 5.5 * scale, 5.5 * scale);
+            x += px(20);
+        }
+        p.setPen(look->text());
+        p.drawText(x, y + plainMetrics.ascent(), line.value);
+        y += plainMetrics.lineSpacing();
+    }
+    p.setFont(small);
+    p.setPen(look->textSecondary());
+    p.drawText(pad, y + px(4) + smallMetrics.ascent(), hint);
+    p.end();
+    return image;
+}
+
 QImage TunaDraw::fromHdr10(const QImage& picture)
 {
     const QImage in = picture.convertToFormat(QImage::Format_BGR30);

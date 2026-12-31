@@ -50,7 +50,7 @@ win32 {
     }
 
     INCLUDEPATH += $$PWD/../libs/windows/include
-    LIBS += ws2_32.lib winmm.lib dxva2.lib ole32.lib gdi32.lib user32.lib d3d9.lib dwmapi.lib dbghelp.lib advapi32.lib
+    LIBS += ws2_32.lib iphlpapi.lib wlanapi.lib winmm.lib dxva2.lib ole32.lib gdi32.lib user32.lib d3d9.lib dwmapi.lib dbghelp.lib advapi32.lib
 }
 macx:!disable-prebuilts {
     !exists($$PWD/../libs/mac) {
@@ -444,8 +444,8 @@ wayland {
     HEADERS += streaming/video/ffmpeg-renderers/pacer/waylandvsyncsource.h
 }
 
-SOURCES += tuna/tuna.cpp tuna/draw.cpp tuna/menu.cpp tuna/companion.cpp tuna/instream.cpp tuna/pclink.cpp
-HEADERS += tuna/tuna.h tuna/adaptive.h tuna/qr.h tuna/draw.h tuna/menu.h tuna/companion.h tuna/instream.h tuna/pclink.h
+SOURCES += tuna/tuna.cpp tuna/draw.cpp tuna/menu.cpp tuna/companion.cpp tuna/instream.cpp tuna/pclink.cpp tuna/network.cpp
+HEADERS += tuna/tuna.h tuna/adaptive.h tuna/qr.h tuna/draw.h tuna/menu.h tuna/companion.h tuna/instream.h tuna/pclink.h tuna/network.h
 
 RESOURCES += \
     resources.qrc \

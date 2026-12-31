@@ -163,6 +163,20 @@ Flickable {
                 CheckBox {
                     width: parent.width
                     hoverEnabled: true
+                    text: qsTr("Share the clipboard while streaming")
+                    font.pointSize: 12
+                    checked: Tuna.shareClipboard
+                    onToggled: Tuna.shareClipboard = checked
+
+                    ToolTip.delay: 1000
+                    ToolTip.timeout: 8000
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Text copied here can be pasted there, and the other way round, by itself. Everything copied goes across, passwords too. The quick menu copies one at a time without this.")
+                }
+
+                CheckBox {
+                    width: parent.width
+                    hoverEnabled: true
                     text: qsTr("Give the desktop a screen of its own too")
                     font.pointSize: 12
                     checked: Tuna.desktopOwnScreen

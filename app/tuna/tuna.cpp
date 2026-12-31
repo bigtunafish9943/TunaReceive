@@ -53,6 +53,7 @@ QString season()
 
 const char* const PREF_THEME = "tuna/theme";
 const char* const PREF_PC_THEME = "tuna/pcTheme";
+const char* const PREF_SHARE_CLIPBOARD = "tuna/shareClipboard";
 const char* const PREF_ADJUST = "tuna/adjustToNetwork";
 const char* const PREF_VIRTUAL_DISPLAY = "tuna/virtualDisplay";
 const char* const PREF_DESKTOP_OWN_SCREEN = "tuna/desktopOwnScreen";
@@ -72,6 +73,7 @@ Tuna::Tuna()
     QSettings settings;
     m_Choice = settings.value(PREF_THEME, "pc").toString();
     m_PcTheme = settings.value(PREF_PC_THEME, "deepsea").toString();
+    m_ShareClipboard = settings.value(PREF_SHARE_CLIPBOARD, false).toBool();
     m_AdjustToNetwork = settings.value(PREF_ADJUST, true).toBool();
     m_VirtualDisplay = settings.value(PREF_VIRTUAL_DISPLAY, true).toBool();
     m_DesktopOwnScreen = settings.value(PREF_DESKTOP_OWN_SCREEN, false).toBool();
@@ -137,6 +139,15 @@ void Tuna::themeFromPc(const QString& id)
             emit themeChanged();
         }
     }, Qt::QueuedConnection);
+}
+
+void Tuna::setShareClipboard(bool on)
+{
+    if (m_ShareClipboard != on) {
+        m_ShareClipboard = on;
+        QSettings().setValue(PREF_SHARE_CLIPBOARD, on);
+        emit settingsChanged();
+    }
 }
 
 void Tuna::setAdjustToNetwork(bool on)

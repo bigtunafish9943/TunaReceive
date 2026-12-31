@@ -14,6 +14,7 @@
 #include <memory>
 
 #include "adaptive.h"
+#include "network.h"
 
 class NvComputer;
 class NvHTTP;
@@ -72,6 +73,12 @@ public:
     /// The PC's commands, in its own order. Empty until it has said.
     QStringList commands();
 
+    /// How this PC reaches the other, read now and then.
+    TunaNetwork network();
+    /// Keeps the two clipboards the same: this PC's when the stream comes to the front, the other's when it goes.
+    void shareClipboard(const QString& ours);
+    void fetchClipboardQuietly(std::function<void(const QString& text)> got);
+
     int currentKbps() const { return m_CurrentKbps; }
     int settingKbps() const { return m_Stream.kbps; }
     /// False once the PC said it can't change the bitrate during a stream.
@@ -86,6 +93,7 @@ private:
     void askForBitrate(int kbps);
     void report(const Second& figures);
     void hear(const QByteArray& answer);
+    void playSound(const QString& name);
 
     QThread m_Thread;
     std::unique_ptr<NvHTTP> m_Http;
@@ -106,8 +114,12 @@ private:
     int m_LossSeconds = 0;
     QVector<double> m_Late;  // the last 30 seconds
     qint64 m_LastReplayMs = -10000;
+    QString m_SharedClipboard;  // what both have, as far as is known
+    QString m_PcAddress;
+    int m_Reports = 0;
 
     QMutex m_Lock;
     QStringList m_Commands;
+    TunaNetwork m_Network;
     QJsonObject m_Pc;
 };
