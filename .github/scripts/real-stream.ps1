@@ -77,7 +77,9 @@ Expand-Archive (Get-ChildItem $work -Filter *.zip).FullName "$work\host"
 $hostExe = (Get-ChildItem "$work\host" -Recurse -Filter tunastream.exe | Select-Object -First 1).FullName
 $config = Join-Path (Split-Path $hostExe) 'config'
 New-Item -ItemType Directory -Force $config | Out-Null
-@('encoder = software', 'headless_mode = disabled', 'min_log_level = info', 'dd_configuration_option = disabled', 'system_tray = disabled') |
+@('encoder = software', 'headless_mode = disabled', 'min_log_level = info', 'dd_configuration_option = disabled', 'system_tray = disabled',
+  # Both ends share one keyboard here, so what TunaReceive sends on must not come back to it
+  'keyboard = disabled', 'mouse = disabled') |
     Set-Content -Encoding ascii "$config\tunastream.conf"
 $name = 'ci'; $word = [guid]::NewGuid().ToString('N')
 Push-Location (Split-Path $hostExe)
