@@ -14,65 +14,157 @@ CenteredGridView {
     property bool showGames
 
     id: appGrid
+
+    // The count makes it look again when the PC's list changes
+    property bool hasDesktop: count >= 0 && appModel.getDesktopAppId() !== 0
     focus: true
     activeFocusOnTab: true
     topMargin: 20
     bottomMargin: 5
     cellWidth: 230; cellHeight: 297;
 
-    // The PC's desktop, in one press
+    // The PC's desktop in one press, the game being played there now, and what else a TunaStream PC offers
     header: Item {
+        // From the games up, and back down to them
+        function focusLast()
+        {
+            if (pcTools.visible) {
+                pcTools.children[0].forceActiveFocus(Qt.TabFocus)
+            }
+            else {
+                desktopButton.forceActiveFocus(Qt.TabFocus)
+            }
+        }
+        function downFromCards()
+        {
+            if (pcTools.visible) {
+                pcTools.children[0].forceActiveFocus(Qt.TabFocus)
+            }
+            else {
+                focusGames()
+            }
+        }
+
         width: appGrid.width - appGrid.leftMargin - appGrid.rightMargin
-        height: desktopButton.visible ? 104 : 0
+        height: cards.height > 0 ? cards.height + (pcTools.visible ? pcTools.height : 0) + 14 : 0
 
-        Button {
-            id: desktopButton
-            visible: appGrid.count >= 0 && appModel.getDesktopAppId() !== 0
-            anchors.top: parent.top
+        Row {
+            id: cards
+            property int shown: (desktopButton.visible ? 1 : 0) + (continueButton.visible ? 1 : 0)
+            property int cardWidth: Math.min(520, (parent.width - 20 - spacing) / Math.max(1, shown))
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(560, parent.width - 20)
-            height: 88
-            onClicked: streamDesktop()
-            Keys.onReturnPressed: clicked()
-            Keys.onEnterPressed: clicked()
-            Keys.onDownPressed: {
-                appGrid.forceActiveFocus(Qt.TabFocus)
-                if (appGrid.currentIndex < 0) appGrid.currentIndex = 0
+            height: shown > 0 ? 88 : 0
+            spacing: 16
+
+            TunaCard {
+                id: desktopButton
+                visible: appGrid.hasDesktop
+                width: cards.cardWidth
+                title: qsTr("Stream my desktop")
+                note: Tuna.desktopOwnScreen ? qsTr("On a screen of its own, sized for this PC") : qsTr("What's on the PC's own screen now")
+                picture: "qrc:/res/desktop_windows-48px.svg"
+                onClicked: streamDesktop(false)
+                Keys.onRightPressed: if (continueButton.visible) continueButton.forceActiveFocus(Qt.TabFocus)
+                Keys.onDownPressed: downFromCards()
+                Keys.onUpPressed: desktopButton.nextItemInFocusChain(false).forceActiveFocus(Qt.TabFocus)
             }
 
-            background: Rectangle {
-                radius: 16
-                color: desktopButton.down || desktopButton.hovered || desktopButton.activeFocus ? Tuna.deep : Tuna.surface
-                border.width: desktopButton.activeFocus ? 3 : 1
-                border.color: desktopButton.activeFocus ? Tuna.accent : Tuna.surfaceBorder
+            TunaCard {
+                id: continueButton
+                visible: appModel.pc.playing !== "" && appGrid.hasDesktop && appModel.getRunningAppId() === 0
+                width: cards.cardWidth
+                title: qsTr("Continue %1").arg(appModel.pc.playing)
+                note: qsTr("It's being played at the PC. It moves here without restarting.")
+                picture: "qrc:/res/play_arrow_FILL1_wght700_GRAD200_opsz48.svg"
+                onClicked: appModel.pc.continueHere()
+                Keys.onLeftPressed: desktopButton.forceActiveFocus(Qt.TabFocus)
+                Keys.onDownPressed: downFromCards()
+                Keys.onUpPressed: desktopButton.nextItemInFocusChain(false).forceActiveFocus(Qt.TabFocus)
             }
-            contentItem: Row {
-                leftPadding: 14
-                spacing: 18
-                Image {
-                    anchors.verticalCenter: parent.verticalCenter
-                    source: "qrc:/res/desktop_windows-48px.svg"
-                    sourceSize { width: 48; height: 48 }
-                }
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
-                    Label {
-                        text: qsTr("Stream my desktop")
-                        font.pointSize: 16
-                        font.weight: Font.DemiBold
+        }
+
+        Row {
+            id: pcTools
+            visible: appModel.pc.tuna
+            anchors.top: cards.bottom
+            anchors.topMargin: 4
+            anchors.horizontalCenter: parent.horizontalCenter
+
+            Repeater {
+                model: [qsTr("Your week"), qsTr("Put the PC to sleep"), qsTr("Send a log to the PC")]
+                Button {
+                    flat: true
+                    text: modelData
+                    font.capitalization: Font.MixedCase
+                    onClicked: {
+                        if (index === 0) appModel.pc.askWeek()
+                        else if (index === 1) sleepDialog.open()
+                        else appModel.pc.sendLog()
                     }
-                    Label {
-                        text: Tuna.desktopOwnScreen ? qsTr("On a screen of its own, sized for this PC") : qsTr("What's on the PC's own screen now")
-                        font.pointSize: 11
-                        color: Tuna.textSecondary
-                    }
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+                    Keys.onLeftPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.TabFocus)
+                    Keys.onRightPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocus)
+                    Keys.onUpPressed: (desktopButton.visible ? desktopButton : pcTools.children[0].nextItemInFocusChain(false)).forceActiveFocus(Qt.TabFocus)
+                    Keys.onDownPressed: focusGames()
                 }
             }
         }
     }
 
-    function streamDesktop()
+    function focusGames()
+    {
+        appGrid.forceActiveFocus(Qt.TabFocus)
+        if (appGrid.currentIndex < 0) {
+            appGrid.currentIndex = 0
+        }
+    }
+
+    upFromTop: hasDesktop || appModel.pc.tuna ? function() {
+        currentIndex = -1
+        headerItem.focusLast()
+    } : null
+
+    Timer {
+        interval: 11000
+        repeat: true
+        triggeredOnStart: true
+        running: appGrid.StackView.status === StackView.Active && appModel.pc.tuna
+        onTriggered: appModel.pc.check()
+    }
+
+    Connections {
+        target: appModel.pc
+        function onContinueReady() { streamDesktop(true) }
+        function onWeekReady(text) {
+            pcDialog.text = text
+            pcDialog.title = qsTr("Your last seven days")
+            pcDialog.open()
+        }
+        function onSaid(text) {
+            // Not over a stream that has begun in the meantime
+            if (appGrid.StackView.status === StackView.Active) {
+                pcDialog.title = ""
+                pcDialog.text = text
+                pcDialog.open()
+            }
+        }
+    }
+
+    NavigableMessageDialog {
+        id: pcDialog
+        standardButtons: Dialog.Ok
+        imageSrc: "qrc:/res/fish.png"
+    }
+
+    NavigableMessageDialog {
+        id: sleepDialog
+        text: qsTr("Put the PC to sleep? A game left running is kept as it is, and choosing the PC here wakes it again.")
+        standardButtons: Dialog.Yes | Dialog.No
+        onAccepted: appModel.pc.sleep()
+    }
+
+    function streamDesktop(ownScreen)
     {
         if (appGrid.StackView.status !== StackView.Active) {
             return
@@ -92,15 +184,15 @@ CenteredGridView {
         var component = Qt.createComponent("StreamSegue.qml")
         stackView.push(component, {
                            "appName": appModel.getDesktopAppName(),
-                           "session": appModel.createDesktopSession(),
+                           "session": appModel.createDesktopSession(ownScreen),
                            "isResume": runningId === desktopId
                        })
     }
 
     Shortcut {
         sequence: "Ctrl+D"
-        enabled: appGrid.StackView.status === StackView.Active && desktopButton.visible
-        onActivated: streamDesktop()
+        enabled: appGrid.StackView.status === StackView.Active && appGrid.hasDesktop
+        onActivated: streamDesktop(false)
     }
 
     function computerLost()

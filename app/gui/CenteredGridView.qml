@@ -3,6 +3,8 @@ import QtQuick.Controls 2.2
 
 GridView {
     property int minMargin: 10
+    // Where up from the first row leads, when that isn't the toolbar
+    property var upFromTop: null
     property real availableWidth: Math.max(0, width - 2 * minMargin)
     property int itemsPerRow: Math.floor(availableWidth / cellWidth)
     property real horizontalMargin: itemsPerRow > 0 && itemsPerRow < count ?

@@ -612,6 +612,21 @@ NvHTTP::openConnectionToString(QUrl baseUrl,
     return ret;
 }
 
+void
+NvHTTP::openConnectionToDevice(QUrl url, QIODevice* out, NvLogLevel logLevel)
+{
+    m_Out = out;
+    try {
+        QNetworkReply* reply = openConnection(url, nullptr, QString(), 0, logLevel);
+        m_Out = nullptr;
+        out->write(reply->readAll());
+        delete reply;
+    } catch (...) {
+        m_Out = nullptr;
+        throw;
+    }
+}
+
 QByteArray
 NvHTTP::openConnectionToByteArray(QUrl url,
                                   const QByteArray* postBody,
@@ -697,6 +712,14 @@ NvHTTP::openConnection(QUrl url,
     }
     else {
         reply = m_Nam->get(request);
+    }
+    if (m_Out != nullptr) {
+        connect(reply, &QNetworkReply::readyRead, reply, [reply, out = m_Out]() {
+            // An error's page isn't the answer
+            if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200) {
+                out->write(reply->readAll());
+            }
+        });
     }
     QEventLoop loop;
 

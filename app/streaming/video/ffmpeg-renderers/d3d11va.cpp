@@ -8,6 +8,7 @@
 
 #include "streaming/streamutils.h"
 #include "streaming/session.h"
+#include "tuna/instream.h"
 
 #include <SDL_syswm.h>
 
@@ -889,6 +890,12 @@ void D3D11VARenderer::renderFrame(AVFrame* frame)
     // Render our video frame with the aspect-ratio adjusted viewport
     renderVideo(frame);
 
+    if (InStream* tuna = Session::get()->inStream()) {
+        if (tuna->wantsPicture()) {
+            copyPicture(frame, tuna);
+        }
+    }
+
     // Render overlays on top of the video stream
     for (int i = 0; i < Overlay::OverlayMax; i++) {
         renderOverlay((Overlay::OverlayType)i);
@@ -969,6 +976,45 @@ void D3D11VARenderer::renderFrame(AVFrame* frame)
         // Present succeeded, so wait for the waitable object before rendering the next frame
         m_FrameLatencyWaitCompleted = false;
     }
+}
+
+void D3D11VARenderer::copyPicture(AVFrame* frame, InStream* tuna)
+{
+    ComPtr<ID3D11Texture2D> drawn;
+    HRESULT hr = m_SwapChain->GetBuffer(0, IID_PPV_ARGS(&drawn));
+    if (FAILED(hr)) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Screenshot: GetBuffer() failed: %x", hr);
+        return;
+    }
+    D3D11_TEXTURE2D_DESC desc;
+    drawn->GetDesc(&desc);
+    desc.Usage = D3D11_USAGE_STAGING;
+    desc.BindFlags = 0;
+    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    desc.MiscFlags = 0;
+    ComPtr<ID3D11Texture2D> copy;
+    hr = m_RenderDevice->CreateTexture2D(&desc, nullptr, &copy);
+    if (FAILED(hr)) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Screenshot: CreateTexture2D() failed: %x", hr);
+        return;
+    }
+    m_RenderDeviceContext->CopyResource(copy.Get(), drawn.Get());
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    hr = m_RenderDeviceContext->Map(copy.Get(), 0, D3D11_MAP_READ, 0, &mapped);
+    if (FAILED(hr)) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Screenshot: Map() failed: %x", hr);
+        return;
+    }
+
+    // Only the picture, without the black bars around it
+    SDL_Rect src = {0, 0, frame->width, frame->height};
+    SDL_Rect dst = {0, 0, (int)desc.Width, (int)desc.Height};
+    StreamUtils::scaleSourceToDestinationSurface(&src, &dst);
+    const QImage whole((const uchar*)mapped.pData, desc.Width, desc.Height, mapped.RowPitch,
+                       desc.Format == DXGI_FORMAT_R10G10B10A2_UNORM ? QImage::Format_BGR30 : QImage::Format_RGBX8888);
+    const QImage picture = whole.copy(dst.x, dst.y, dst.w, dst.h);
+    m_RenderDeviceContext->Unmap(copy.Get(), 0);
+    tuna->picture(picture, frame->color_trc == AVCOL_TRC_SMPTE2084);
 }
 
 void D3D11VARenderer::renderOverlay(Overlay::OverlayType type)

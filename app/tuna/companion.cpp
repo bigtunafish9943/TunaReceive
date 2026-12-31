@@ -1,9 +1,16 @@
 #include "companion.h"
+#include "draw.h"
 #include "backend/nvcomputer.h"
 #include "backend/nvhttp.h"
 
+#include <QBuffer>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
 #include <QXmlStreamReader>
@@ -263,6 +270,46 @@ void Companion::saveReplay()
             qWarning() << "Replay:" << e.what();
         }
         m_Say(said, 4000);
+    });
+}
+
+void Companion::keepPicture(const QImage& picture, bool hdr, const QString& name)
+{
+    onThread([this, picture, hdr, name]() {
+        const QImage image = hdr ? TunaDraw::fromHdr10(picture) : picture.convertToFormat(QImage::Format_RGB32);
+        QByteArray bytes;
+        QBuffer buffer(&bytes);
+        buffer.open(QIODevice::WriteOnly);
+        QString kind = "jpg";
+        if (!image.save(&buffer, "JPG", 95)) {
+            // Without the part of Qt that writes JPEG
+            bytes.clear();
+            buffer.seek(0);
+            kind = "png";
+            image.save(&buffer, "PNG");
+        }
+        buffer.close();
+
+        bool here = false;
+        QDir folder(QStandardPaths::writableLocation(QStandardPaths::PicturesLocation));
+        if (!bytes.isEmpty() && folder.mkpath("TunaReceive") && folder.cd("TunaReceive")) {
+            QString title = QString(name).replace(QRegularExpression(QStringLiteral("[\\x00-\\x1f<>:\"/\\\\|?*]")), " ").trimmed().left(100);
+            if (title.isEmpty()) {
+                title = "Stream";
+            }
+            QFile file(folder.filePath(title + " " + QDateTime::currentDateTime().toString("yyyy-MM-dd HH.mm.ss") + "." + kind));
+            here = file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
+        }
+        bool there = false;
+        try {
+            there = !bytes.isEmpty() && QJsonDocument::fromJson(ask("tuna/screenshot", QString(), &bytes, 30000)).object()["saved"].toBool();
+        } catch (const NotThere&) {
+        } catch (const std::exception& e) {
+            qWarning() << "Screenshot:" << e.what();
+        }
+        m_Say(here && there ? tr("Screenshot saved here and on the PC") :
+              here ? tr("Screenshot saved in Pictures, TunaReceive") :
+              there ? tr("Screenshot saved on the PC") : tr("The screenshot couldn't be saved"), 3000);
     });
 }
 

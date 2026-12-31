@@ -28,9 +28,8 @@ class Session : public QObject
 public:
     explicit Session(QSharedPointer<NvComputer> computer, NvApp& app, StreamingPreferences *preferences = nullptr);
 
-    /// The PC's desktop rather than a game: the mouse points as it does here, and (unless chosen
-    /// otherwise in Settings) it's the PC's own screen. Before initialize().
-    void setDesktop(bool desktop) { m_Desktop = desktop; }
+    /// On a screen of its own, whatever Settings says. Before initialize().
+    void setOwnScreen() { m_OwnScreen = true; }
     virtual ~Session();
 
     Q_INVOKABLE bool initialize(QQuickWindow* qtWindow);
@@ -171,7 +170,11 @@ private:
     AUDIO_RENDERER_CALLBACKS m_AudioCallbacks;
     QSharedPointer<NvComputer> m_Computer;
     NvApp m_App;
+    // The PC's desktop rather than a game: the mouse points as it does here, and (unless chosen
+    // otherwise in Settings) it's the PC's own screen
     bool m_Desktop = false;
+    bool m_OwnScreen = false;
+    bool m_ScreenFellBack = false;  // it was to have one, but the PC couldn't make it
     bool m_EndGame = false;  // asked for in the quick menu
     std::atomic<InStream*> m_InStream {nullptr};
     SDL_Window* m_Window;

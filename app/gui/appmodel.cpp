@@ -4,7 +4,8 @@
 #include <utility>
 
 AppModel::AppModel(QObject *parent)
-    : QAbstractListModel(parent)
+    : QAbstractListModel(parent),
+      m_Pc(new PcLink(this))
 {
     connect(&m_BoxArtManager, &BoxArtManager::boxArtLoadComplete,
             this, &AppModel::handleBoxArtLoaded);
@@ -40,6 +41,7 @@ void AppModel::initialize(ComputerManager* computerManager, QString computerUuid
     }
 
     updateAppList(appList);
+    m_Pc->setComputer(m_Computer);
 }
 
 int AppModel::getRunningAppId()
@@ -65,9 +67,7 @@ Session* AppModel::createSessionForApp(int appId)
     for (const NvApp& candidate : std::as_const(m_AllApps)) {
         if (candidate.id == appId) {
             NvApp app = candidate;
-            Session* session = new Session(m_Computer, app);
-            session->setDesktop(appId == getDesktopAppId());
-            return session;
+            return new Session(m_Computer, app);
         }
     }
 
@@ -95,10 +95,14 @@ QString AppModel::getDesktopAppName()
     return QString();
 }
 
-Session* AppModel::createDesktopSession()
+Session* AppModel::createDesktopSession(bool ownScreen)
 {
     const int id = getDesktopAppId();
-    return id != 0 ? createSessionForApp(id) : nullptr;
+    Session* session = id != 0 ? createSessionForApp(id) : nullptr;
+    if (session != nullptr && ownScreen) {
+        session->setOwnScreen();
+    }
+    return session;
 }
 
 int AppModel::getDirectLaunchAppIndex()
@@ -323,6 +327,8 @@ void AppModel::handleComputerStateChanged(QSharedPointer<NvComputer> computer)
     if (!theme.isEmpty()) {
         Tuna::get()->themeFromPc(theme);
     }
+
+    m_Pc->update();
 
     // If the computer has gone offline or we've been unpaired,
     // signal the UI so we can go back to the PC view.

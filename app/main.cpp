@@ -103,6 +103,16 @@ static QAtomicInteger<uint64_t> s_LogBytesWritten = 0;
 static QFile* s_LoggerFile;
 #endif
 
+/// Where this run's log is, for sending it to the PC; empty when it isn't in a file.
+QString tunaLogFile()
+{
+#ifdef LOG_TO_FILE
+    return s_LoggerFile != nullptr ? s_LoggerFile->fileName() : QString();
+#else
+    return QString();
+#endif
+}
+
 #ifdef HAVE_DRM_MASTER_HOOKS
 extern "C" bool g_DisableDrmHooks;
 #endif

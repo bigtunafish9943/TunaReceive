@@ -35,6 +35,11 @@ public:
     /// A second of video has gone by.
     void videoSecond(const VIDEO_STATS& stats, uint32_t slowFrames, int videoFormat);
     void say(const QString& text, int ms);
+    /// Asked by the renderer once a frame is drawn, before anything goes over it: is a picture wanted?
+    bool wantsPicture() { return m_WantPicture.exchange(false); }
+    /// The picture, with hdr when it's in HDR10's colours.
+    void picture(const QImage& image, bool hdr);
+    void takeScreenshot();
     /// Runs this in the stream's event loop, or never if the stream ends first.
     static void onMain(std::function<void()> work);
     static void discard(const SDL_UserEvent& event);
@@ -66,12 +71,13 @@ private:
     bool m_HomeWaiting = false;  // Home is down, and it isn't known yet whether it's a press or a hold
     SDL_JoystickID m_HomeOn = -1;
     int m_HomePress = 0;
-    enum class Combo { None, Details, Replay } m_Combo = Combo::None;
+    enum class Combo { None, Details, Replay, Screenshot } m_Combo = Combo::None;
     SDL_JoystickID m_ComboOn = -1;
 
     int m_BedtimeRound = 0;
     Uint32 m_BedtimeAt = 0;
     std::atomic<int> m_SayRound {0};
+    std::atomic<bool> m_WantPicture {false};
     std::atomic<int> m_Height {720};
     int m_ToldFormat = 0;  // decoder thread only
 };

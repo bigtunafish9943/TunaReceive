@@ -630,6 +630,7 @@ Session::Session(QSharedPointer<NvComputer> computer, NvApp& app, StreamingPrefe
       m_AudioSampleCount(0),
       m_DropAudioEndTime(0)
 {
+    m_Desktop = app.name.compare(QLatin1String("Desktop"), Qt::CaseInsensitive) == 0;
 }
 
 Session::~Session()
@@ -1776,15 +1777,29 @@ bool Session::startConnectionAsync()
                     !isNvidiaServerSoftware,
                     nullptr,
                     isCaTrusted);
-        http.startApp(currentGameId != 0 ? "resume" : "launch",
-                      isNvidiaServerSoftware,
-                      m_App.id, &m_StreamConfig,
-                      enableGameOptimizations,
-                      m_Preferences->playAudioOnHost,
-                      m_InputHandler->getAttachedGamepadMask(),
-                      !m_Preferences->multiController,
-                      m_Desktop ? Tuna::get()->desktopOwnScreen() : Tuna::get()->virtualDisplay(),
-                      rtspSessionUrl);
+        const auto startApp = [&](bool ownScreen) {
+            http.startApp(currentGameId != 0 ? "resume" : "launch",
+                          isNvidiaServerSoftware,
+                          m_App.id, &m_StreamConfig,
+                          enableGameOptimizations,
+                          m_Preferences->playAudioOnHost,
+                          m_InputHandler->getAttachedGamepadMask(),
+                          !m_Preferences->multiController,
+                          ownScreen,
+                          rtspSessionUrl);
+        };
+        const bool ownScreen = m_OwnScreen || (m_Desktop ? Tuna::get()->desktopOwnScreen() : Tuna::get()->virtualDisplay());
+        try {
+            startApp(ownScreen);
+        } catch (const GfeHttpResponseException& e) {
+            // TunaStream's answer when Windows didn't give it a virtual screen
+            if (!ownScreen || e.getStatusCode() != 424) {
+                throw;
+            }
+            qWarning() << "No screen of its own, so the PC's own instead:" << e.getStatusMessage();
+            startApp(false);
+            m_ScreenFellBack = true;
+        }
     } catch (const GfeHttpResponseException& e) {
         emit displayLaunchError(tr("Host returned error: %1").arg(e.toQString()));
         return false;

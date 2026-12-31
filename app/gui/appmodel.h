@@ -3,6 +3,7 @@
 #include "backend/boxartmanager.h"
 #include "backend/computermanager.h"
 #include "streaming/session.h"
+#include "tuna/pclink.h"
 
 #include <QAbstractListModel>
 #include <QVector>
@@ -10,6 +11,8 @@
 class AppModel : public QAbstractListModel
 {
     Q_OBJECT
+
+    Q_PROPERTY(PcLink* pc READ pc CONSTANT)
 
     enum Roles
     {
@@ -25,13 +28,16 @@ class AppModel : public QAbstractListModel
 public:
     explicit AppModel(QObject *parent = nullptr);
 
+    PcLink* pc() { return m_Pc; }
+
     // Must be called before any QAbstractListModel functions
     Q_INVOKABLE void initialize(ComputerManager* computerManager, QString computerUuid, bool showHiddenGames);
 
     Q_INVOKABLE Session* createSessionForApp(int appId);
 
     /// The PC's desktop, as a stream; its id is 0 when the PC doesn't offer one.
-    Q_INVOKABLE Session* createDesktopSession();
+    /// @param ownScreen on a screen of its own, whatever Settings says
+    Q_INVOKABLE Session* createDesktopSession(bool ownScreen = false);
     Q_INVOKABLE int getDesktopAppId();
     Q_INVOKABLE QString getDesktopAppName();
 
@@ -71,6 +77,7 @@ private:
     QSharedPointer<NvComputer> m_Computer;
     BoxArtManager m_BoxArtManager;
     ComputerManager* m_ComputerManager;
+    PcLink* m_Pc;
     QVector<NvApp> m_VisibleApps, m_AllApps;
     int m_CurrentGameId;
     bool m_ShowHiddenGames;

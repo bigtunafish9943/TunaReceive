@@ -444,8 +444,8 @@ wayland {
     HEADERS += streaming/video/ffmpeg-renderers/pacer/waylandvsyncsource.h
 }
 
-SOURCES += tuna/tuna.cpp tuna/draw.cpp tuna/menu.cpp tuna/companion.cpp tuna/instream.cpp
-HEADERS += tuna/tuna.h tuna/adaptive.h tuna/qr.h tuna/draw.h tuna/menu.h tuna/companion.h tuna/instream.h
+SOURCES += tuna/tuna.cpp tuna/draw.cpp tuna/menu.cpp tuna/companion.cpp tuna/instream.cpp tuna/pclink.cpp
+HEADERS += tuna/tuna.h tuna/adaptive.h tuna/qr.h tuna/draw.h tuna/menu.h tuna/companion.h tuna/instream.h tuna/pclink.h
 
 RESOURCES += \
     resources.qrc \

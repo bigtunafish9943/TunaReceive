@@ -8,6 +8,7 @@ import ComputerManager 1.0
 import StreamingPreferences 1.0
 import SystemProperties 1.0
 import SdlGamepadKeyNavigation 1.0
+import Tuna 1.0
 
 CenteredGridView {
     property ComputerModel computerModel : createModel()
@@ -17,7 +18,7 @@ CenteredGridView {
     activeFocusOnTab: true
     topMargin: 20
     bottomMargin: 5
-    cellWidth: 310; cellHeight: 330;
+    cellWidth: 330; cellHeight: 250;
     objectName: qsTr("Computers")
 
     Component.onCompleted: {
@@ -113,18 +114,21 @@ CenteredGridView {
     model: computerModel
 
     delegate: NavigableItemDelegate {
-        width: 300; height: 320;
+        width: 310; height: 230;
         grid: pcGrid
+        framed: true
 
         property alias pcContextMenu : pcContextMenuLoader.item
 
         Image {
             id: pcIcon
             anchors.horizontalCenter: parent.horizontalCenter
+            y: 14
+            opacity: model.online ? 1.0 : 0.55
             source: "qrc:/res/desktop_windows-48px.svg"
             sourceSize {
-                width: 200
-                height: 200
+                width: 120
+                height: 120
             }
         }
 
@@ -133,12 +137,12 @@ CenteredGridView {
             id: stateIcon
             anchors.horizontalCenter: pcIcon.horizontalCenter
             anchors.verticalCenter: pcIcon.verticalCenter
-            anchors.verticalCenterOffset: !model.online ? -18 : -16
+            anchors.verticalCenterOffset: !model.online ? -11 : -10
             visible: !model.statusUnknown && (!model.online || !model.paired)
             source: !model.online ? "qrc:/res/warning_FILL1_wght300_GRAD200_opsz24.svg" : "qrc:/res/baseline-lock-24px.svg"
             sourceSize {
-                width: !model.online ? 75 : 70
-                height: !model.online ? 75 : 70
+                width: !model.online ? 45 : 42
+                height: !model.online ? 45 : 42
             }
         }
 
@@ -146,9 +150,9 @@ CenteredGridView {
             id: statusUnknownSpinner
             anchors.horizontalCenter: pcIcon.horizontalCenter
             anchors.verticalCenter: pcIcon.verticalCenter
-            anchors.verticalCenterOffset: -15
-            width: 75
-            height: 75
+            anchors.verticalCenterOffset: -9
+            width: 45
+            height: 45
             visible: model.statusUnknown
             running: visible
         }
@@ -160,11 +164,24 @@ CenteredGridView {
 
             width: parent.width
             anchors.top: pcIcon.bottom
-            anchors.bottom: parent.bottom
-            font.pointSize: 30
+            leftPadding: 10
+            rightPadding: 10
+            font.pointSize: 19
+            font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
             elide: Text.ElideRight
+        }
+
+        Label {
+            width: parent.width
+            anchors.top: pcNameText.bottom
+            anchors.topMargin: 2
+            horizontalAlignment: Text.AlignHCenter
+            font.pointSize: 11
+            color: model.online && model.paired ? Tuna.accent : Tuna.textSecondary
+            text: model.statusUnknown ? qsTr("Looking for it...") :
+                  !model.online ? qsTr("Off or asleep") :
+                  !model.paired ? qsTr("Ready to pair") : qsTr("Ready")
         }
 
         // Display a tooltip with the full name if it's truncated

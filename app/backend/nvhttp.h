@@ -152,6 +152,12 @@ public:
                               int timeoutMs,
                               NvLogLevel logLevel = NvLogLevel::NVLL_VERBOSE);
 
+    /// Writes the answer to the device as it arrives, however big it is and however long it takes.
+    void
+    openConnectionToDevice(QUrl url,
+                           QIODevice* out,
+                           NvLogLevel logLevel = NvLogLevel::NVLL_ERROR);
+
     void setServerCert(QSslCertificate serverCert);
     void setPreferHttps(bool preferHttps);
     void setAddress(NvAddress address);
@@ -213,6 +219,7 @@ private:
                    int timeoutMs,
                    NvLogLevel logLevel);
 
+    QIODevice* m_Out = nullptr;  // where the answer goes as it arrives, if not to memory
     NvAddress m_Address;
     QNetworkAccessManager* m_Nam;
     QSslCertificate m_ServerCert;

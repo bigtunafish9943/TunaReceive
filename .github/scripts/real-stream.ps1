@@ -104,6 +104,9 @@ Picture 'pcs'
 Press @(0x28); Press @(0x0D)
 Start-Sleep 5
 Picture 'games'
+Press @(0x28); Press @(0x26); Picture 'games-up'
+Press @(0x0D); Start-Sleep 3; Picture 'week'
+Press @(0x0D); Press @(0x26); Picture 'desktop-button'
 Stop-Process -Id $app.Id -Force
 $wrong = (Said "$work\app.txt") | Select-String -Pattern 'qrc:/gui.*(Error|is not|Unable|undefined|Cannot)'
 Check 'the screens have no complaints' (!$wrong)
@@ -126,6 +129,12 @@ if ($going) {
     Press @(0x28); Press @(0x0D); Start-Sleep 2; Picture 'quality-chosen'
     Check 'the PC was asked for another bitrate' ([bool]((Said "$work\stream.txt") -match 'Asking the PC for'))
     Press $menu; Press @(0x28); Press @(0x0D); Start-Sleep 3; Picture 'details'
+    Press $menu; Press @(0x28); Press @(0x28); Press @(0x28); Press @(0x0D); Start-Sleep 3; Picture 'screenshot'
+    $shots = @(Get-ChildItem "$([Environment]::GetFolderPath('MyPictures'))\TunaReceive" -ErrorAction SilentlyContinue)
+    Check 'the screenshot is in Pictures' ($shots.Count -eq 1 -and $shots[0].Length -gt 5000)
+    $shots | ForEach-Object { Write-Host "$($_.Name) $($_.Length)" }
+    Set-Clipboard 'from here to there'
+    Press $menu; Press @(0x26); Press @(0x26); Picture 'menu-end'; Press @(0x1B)
     Press $menu; Press @(0x0D)
     Check 'Leave ends the stream' ($stream.WaitForExit(20000))
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QImage>
 #include <QJsonObject>
 #include <QMutex>
 #include <QObject>
@@ -59,6 +60,8 @@ public:
     void second(const Second& figures);
     void setQuality(int kbps);
     void saveReplay();
+    /// Saves it in Pictures here, and on the PC.
+    void keepPicture(const QImage& picture, bool hdr, const QString& name);
     void sendClipboard(const QString& text);
     void fetchClipboard(std::function<void(const QString& text)> got);
     void invitePlayers(std::function<void(const QString& link)> got);

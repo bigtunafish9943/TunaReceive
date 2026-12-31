@@ -39,7 +39,12 @@ InStream::InStream(Session* session) :
     // How to get at the menu, until it has been said a few times
     QSettings settings;
     const int said = settings.value("tuna/menuHints", 0).toInt();
-    if (said < 5) {
+    if (session->m_ScreenFellBack) {
+        m_Companion->after(1500, [this]() {
+            say(QObject::tr("The PC couldn't make a screen of its own for this, so it's the PC's own screen.\nTunaStream's Troubleshooting page can repair that."), 10000);
+        });
+    }
+    else if (said < 5) {
         settings.setValue("tuna/menuHints", said + 1);
         m_Companion->after(1500, [this]() {
             say(QObject::tr("Quick menu: Ctrl + Alt + Shift + T, or hold Home on the controller"), 7000);
@@ -216,7 +221,8 @@ bool InStream::controllerButton(const SDL_ControllerButtonEvent& event)
     if (down) {
         m_ComboOn = event.which;
         m_Combo = held == (view | 1u << SDL_CONTROLLER_BUTTON_RIGHTSTICK) ? Combo::Details :
-                  held == (view | 1u << SDL_CONTROLLER_BUTTON_LEFTSHOULDER) ? Combo::Replay : Combo::None;
+                  held == (view | 1u << SDL_CONTROLLER_BUTTON_LEFTSHOULDER) ? Combo::Replay :
+                  held == (view | 1u << SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) ? Combo::Screenshot : Combo::None;
     }
     else if (m_Combo != Combo::None && m_ComboOn == event.which) {
         const Combo combo = m_Combo;
@@ -224,11 +230,29 @@ bool InStream::controllerButton(const SDL_ControllerButtonEvent& event)
         if (combo == Combo::Details) {
             toggleDetails();
         }
-        else {
+        else if (combo == Combo::Replay) {
             m_Companion->saveReplay();
+        }
+        else {
+            takeScreenshot();
         }
     }
     return false;
+}
+
+void InStream::takeScreenshot()
+{
+    m_WantPicture = true;
+    m_Companion->after(2000, [this]() {
+        if (m_WantPicture.exchange(false)) {
+            say(QObject::tr("The screenshot couldn't be taken. The picture may be standing still, or this way of drawing it can't be copied."), 5000);
+        }
+    });
+}
+
+void InStream::picture(const QImage& image, bool hdr)
+{
+    m_Companion->keepPicture(image, hdr, m_Session->m_App.name);
 }
 
 void InStream::toggleDetails()
@@ -270,6 +294,7 @@ void InStream::openMenu()
         rows.append({QObject::tr("Picture quality"), [this]() { qualityMenu(); },
                      QObject::tr("%1 Mbps").arg(qRound(m_Companion->currentKbps() / 1000.0))});
     }
+    rows.append({QObject::tr("Take a screenshot"), [this]() { takeScreenshot(); }, QObject::tr("View + R1")});
     rows.append({QObject::tr("Save a replay"), [this]() { m_Companion->saveReplay(); }, QObject::tr("View + L1")});
     rows.append({QObject::tr("Invite players"), [this]() {
         m_Companion->invitePlayers([this](const QString& link) { onMain([this, link]() { showInvite(link); }); });

@@ -1,6 +1,7 @@
 #include "sdlvid.h"
 
 #include "streaming/session.h"
+#include "tuna/instream.h"
 #include "streaming/streamutils.h"
 
 #include <Limelight.h>
@@ -604,6 +605,15 @@ ReadbackRetry:
 
     // Reset the viewport to the full window for overlay rendering
     SDL_RenderSetViewport(m_Renderer, nullptr);
+
+    if (InStream* tuna = Session::get()->inStream()) {
+        if (tuna->wantsPicture()) {
+            QImage picture(dst.w, dst.h, QImage::Format_RGB32);
+            if (SDL_RenderReadPixels(m_Renderer, &dst, SDL_PIXELFORMAT_ARGB8888, picture.bits(), picture.bytesPerLine()) == 0) {
+                tuna->picture(picture, false);
+            }
+        }
+    }
 
     // Draw the overlays
     for (int i = 0; i < Overlay::OverlayMax; i++) {

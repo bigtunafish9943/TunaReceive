@@ -24,7 +24,7 @@ AutoUpdateChecker::AutoUpdateChecker(QObject *parent) :
             this, &AutoUpdateChecker::handleUpdateCheckRequestFinished);
 
     QString currentVersion(VERSION_STR);
-    qDebug() << "Current Moonlight version:" << currentVersion;
+    qDebug() << "Current version:" << currentVersion;
     m_CurrentVersion = QVersionNumber::fromString(currentVersion);
 
     // Should at least have a 1.0-style version number
