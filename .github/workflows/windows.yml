@@ -29,6 +29,13 @@ jobs:
         with:
           submodules: recursive
 
+      # Counts up by itself, so an installed copy can tell a newer one
+      - name: Version
+        shell: bash
+        run: |
+          echo "0.1.${{ github.run_number }}" > app/version.txt
+          echo "VERSION=0.1.${{ github.run_number }}" >> "$GITHUB_ENV"
+
       - name: Libraries
         run: powershell ./setup-deps.ps1
 
@@ -46,7 +53,8 @@ jobs:
         shell: cmd
         run: |
           set "PATH=${{ runner.workspace }}\Qt\%QT_VERSION%\msvc2022_64\bin;%PATH%"
-          scripts\build-arch.bat Release x64
+          scripts\build-arch.bat Release x64 || exit /b 1
+          scripts\generate-bundle.bat Release || exit /b 1
 
       - name: Open it and look
         shell: powershell
@@ -59,18 +67,49 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: ./.github/scripts/real-stream.ps1 -Dir build/deploy-x64-release
 
-      - name: Keep the app
+      - name: Install, open and remove
+        shell: powershell
+        timeout-minutes: 10
+        run: ./.github/scripts/setup-works.ps1 -Setup "build/installer-release/TunaReceiveSetup-$env:VERSION.exe"
+
+      # The portable zip already holds the app, so nothing is zipped twice
+      - name: Keep them
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: TunaReceive-Windows-x64
-          path: build/deploy-x64-release/*
+          name: TunaReceive-Windows
+          path: build/installer-release/TunaReceive*
           if-no-files-found: error
 
-      - name: Keep the installer
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+  publish:
+    # Only in this app's own project: the updater of TunaReceive on the TV reads TunaReceive's releases
+    if: github.repository == 'bigtunafish9943/TunaReceive-Windows' && github.ref == 'refs/heads/main'
+    needs: [rules, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: 0.1.${{ github.run_number }}
+    steps:
+      - uses: actions/download-artifact@v7
         with:
-          name: TunaReceive-Windows-x64-installer
-          path: build/build-x64-release/TunaReceive.msi
-          if-no-files-found: error
+          name: TunaReceive-Windows
+          path: out
+      - name: Release
+        run: |
+          cd out; ls -la
+          mv TunaReceivePortable-x64-*.zip "TunaReceive-${VERSION}-portable.zip"
+          mv TunaReceiveSetup-*.exe "TunaReceive-${VERSION}-setup.exe"
+          {
+            echo "### What's new"
+            gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq .commit.message | grep -v '^Co-Authored-By:\|^Claude-Session:' | sed 's/^Merge: //'
+            echo
+            echo "**Download** \`TunaReceive-${VERSION}-setup.exe\` and run it. Windows warns about an unknown publisher"
+            echo "because it isn't code-signed: choose **More info**, then **Run anyway**."
+            echo
+            echo "The portable zip runs without installing and keeps its settings in its own folder."
+          } > ../notes.md
+          gh release create "v$VERSION" *.exe *.zip --target "$GITHUB_SHA" --title "TunaReceive for Windows $VERSION" --notes-file ../notes.md --latest

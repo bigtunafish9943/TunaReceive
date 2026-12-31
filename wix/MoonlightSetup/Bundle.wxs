@@ -21,7 +21,7 @@
           IconSourceFile="..\..\app\tunareceive.ico">
 
     <bal:Condition Message="This version of TunaReceive requires Windows 10 or later." Condition="VersionNT &gt;= v10.0" />
-    <bal:Condition Message="This version of TunaReceive requires a 64-bit version of Windows." Condition="NativeMachine &lt;&gt; 332" />
+    <bal:Condition Message="This version of TunaReceive requires a 64-bit PC with an Intel or AMD processor." Condition="VersionNT64 AND (NOT NativeMachine OR NativeMachine = 34404)" />
 
     <Variable Name="InstallFolder" Type="formatted" Value="[ProgramFiles6432Folder]TunaReceive" />
 
@@ -39,11 +39,6 @@
                         UpgradeCode="$(var.VCREDIST_X64_UPGRADE_CODE)"
                         Result="version"
                         Variable="VCREDIST_14_x64" />
-
-    <util:ProductSearch Id="VCREDIST_14_ARM64"
-                        UpgradeCode="$(var.VCREDIST_ARM64_UPGRADE_CODE)"
-                        Result="version"
-                        Variable="VCREDIST_14_ARM64" />
 
     <BootstrapperApplication>
       <bal:WixStandardBootstrapperApplication ShowVersion="yes"
@@ -76,26 +71,6 @@
         <ExitCode Value="1638" Behavior="success" />
       </ExePackage>
 
-      <ExePackage Cache="remove"
-                  PerMachine="yes"
-                  Permanent="yes"
-                  Vital="yes"
-                  InstallCondition="NativeMachine = 43620"
-                  DetectCondition="VCREDIST_14_ARM64 &gt;= v$(var.VCREDIST_VER)"
-                  InstallArguments="/install /quiet /norestart">
-
-        <ExePackagePayload Description="Microsoft Visual C++ v14 Redistributable (ARM64)"
-                           ProductName="Microsoft Visual C++ v14 Redistributable (ARM64)"
-                           Size="$(var.VCREDIST_ARM64_SIZE)"
-                           Version="$(var.VCREDIST_VER)"
-                           Hash="$(var.VCREDIST_ARM64_SHA512)"
-                           Name="VC_redist.arm64.exe"
-                           DownloadUrl="$(var.VCREDIST_ARM64_URL)" />
-
-        <!-- Newer version installed is fine -->
-        <ExitCode Value="1638" Behavior="success" />
-      </ExePackage>
-
       <MsiPackage Id="GameInputRedist"
                   SourceFile="$(var.GameInputRedistMsi)"
                   Name="GameInputRedist.msi"
@@ -109,15 +84,6 @@
                   SourceFile="$(env.BUILD_ROOT)\build-x64-$(env.BUILD_CONFIG)\TunaReceive.msi"
                   Name="TunaReceive_x64.msi"
                   InstallCondition="(VersionNT64 AND NOT NativeMachine) OR (NativeMachine = 34404)"
-                  Vital="yes">
-        <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />
-        <MsiProperty Name="ADDDESKTOPSHORTCUT" Value="[AddDesktopShortcutCheckbox]" />
-      </MsiPackage>
-
-      <MsiPackage Id="TunaReceive_arm64"
-                  SourceFile="$(env.BUILD_ROOT)\build-arm64-$(env.BUILD_CONFIG)\TunaReceive.msi"
-                  Name="TunaReceive_arm64.msi"
-                  InstallCondition="NativeMachine = 43620"
                   Vital="yes">
         <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />
         <MsiProperty Name="ADDDESKTOPSHORTCUT" Value="[AddDesktopShortcutCheckbox]" />
