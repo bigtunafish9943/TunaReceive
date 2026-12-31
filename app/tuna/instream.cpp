@@ -10,6 +10,7 @@
 
 #include <functional>
 #include <set>
+#include <vector>
 
 #define SDL_CODE_TUNA 300
 #define HOLD_MS 500
@@ -39,6 +40,9 @@ InStream::InStream(Session* session) :
     // How to get at the menu, until it has been said a few times
     QSettings settings;
     const int said = settings.value("tuna/menuHints", 0).toInt();
+    if (qEnvironmentVariableIsSet("TUNA_TEST_PAD")) {
+        testPad();
+    }
     if (session->m_ScreenFellBack) {
         m_Companion->after(1500, [this]() {
             say(QObject::tr("The PC couldn't make a screen of its own for this, so it's the PC's own screen.\nTunaStream's Troubleshooting page can repair that."), 10000);
@@ -50,6 +54,62 @@ InStream::InStream(Session* session) :
             say(QObject::tr("Quick menu: Ctrl + Alt + Shift + T, or hold Home on the controller"), 7000);
         });
     }
+}
+
+/// For the tests: a controller that isn't there, pressing what a person would. Its events come
+/// through SDL like any other controller's.
+void InStream::testPad()
+{
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    static SDL_Joystick* pad;
+    const auto at = [this](int ms, std::function<void()> then) {
+        m_Companion->after(ms, [then]() { onMain(then); });
+    };
+    const auto press = [](std::vector<int> buttons, bool down) {
+        for (int button : buttons) {
+            SDL_JoystickSetVirtualButton(pad, button, down ? 1 : 0);
+        }
+    };
+    const auto check = [](const char* what, bool ok) {
+        qInfo("Pad test: %s: %s", ok ? "ok" : "FAIL", what);
+    };
+    const int home = SDL_CONTROLLER_BUTTON_GUIDE, view = SDL_CONTROLLER_BUTTON_BACK, menu = SDL_CONTROLLER_BUTTON_START;
+    const int l1 = SDL_CONTROLLER_BUTTON_LEFTSHOULDER, r1 = SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, r3 = SDL_CONTROLLER_BUTTON_RIGHTSTICK;
+
+    at(2000, []() {
+        const int index = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
+        pad = index >= 0 ? SDL_JoystickOpen(index) : nullptr;
+        qInfo("Pad test: %s", pad ? "a controller is connected" : SDL_GetError());
+    });
+    at(4000, [=]() { press({home}, true); });
+    at(4300, [=]() { check("the menu waits for a hold", !m_Menu.isOpen()); });
+    at(5000, [=]() { check("holding Home opens the menu", m_Menu.isOpen()); press({home}, false); });
+    at(5300, [=]() { check("it stays open when Home is let go", m_Menu.isOpen()); press({SDL_CONTROLLER_BUTTON_DPAD_DOWN}, true); });
+    at(5500, [=]() { press({SDL_CONTROLLER_BUTTON_DPAD_DOWN}, false); });
+    at(5700, [=]() { press({SDL_CONTROLLER_BUTTON_B}, true); });
+    at(5900, [=]() { check("B closes it", !m_Menu.isOpen()); press({SDL_CONTROLLER_BUTTON_B}, false); });
+    at(6200, [=]() { press({home}, true); });
+    at(6350, [=]() { press({home}, false); });
+    at(7200, [=]() { check("a short press of Home doesn't open it", !m_Menu.isOpen()); });
+    at(7300, [=]() { press({view}, true); });
+    at(7400, [=]() { press({r3}, true); });
+    at(7600, [=]() { press({r3}, false); });
+    at(7700, [=]() { press({view}, false); });
+    at(7900, [=]() { check("View + R3 shows the details", m_Session->m_OverlayManager.isOverlayEnabled(Overlay::OverlayDebug)); });
+    at(8000, [=]() { press({view, l1}, true); });
+    at(8200, [=]() { press({r1}, true); });
+    at(8400, [=]() { press({r1, l1, view}, false); });
+    at(8800, [=]() { check("View + L1 + R1 does nothing", !m_Session->m_OverlayManager.isOverlayEnabled(Overlay::OverlayToast) || m_SayRound <= 1); });
+    at(9000, [=]() { SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTX, 20000); press({SDL_CONTROLLER_BUTTON_A}, true); });
+    at(9200, [=]() { check("the PC gets its other buttons and sticks", m_Session->m_InputHandler->holds(A_FLAG, 20000)); press({home}, true); });
+    at(10000, [=]() { check("Home with A held goes to the PC", !m_Menu.isOpen()); press({home, SDL_CONTROLLER_BUTTON_A}, false); });
+    at(10200, [=]() { press({home}, true); });
+    at(11000, [=]() { check("everything is let go under the menu", m_Menu.isOpen() && m_Session->m_InputHandler->holds(0, 0)); press({home}, false); });
+    at(11300, [=]() { press({menu}, true); });
+    at(11500, [=]() { press({menu}, false); check("Menu closes it", !m_Menu.isOpen()); });
+    at(12000, [=]() { press({view, menu, l1, r1}, true); });
+    at(14000, [=]() { check("View + Menu + L1 + R1 leaves the stream", false); });
+#endif
 }
 
 InStream::~InStream()

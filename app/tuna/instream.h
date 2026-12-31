@@ -59,6 +59,7 @@ private:
     void endGame();
     bool controllerButton(const SDL_ControllerButtonEvent& event);
     void drawDetails(const VIDEO_STATS& stats, const Companion::Second& now);
+    void testPad();
     void passButton(SDL_JoystickID which, Uint8 button, bool down);
     void toggleDetails();
 

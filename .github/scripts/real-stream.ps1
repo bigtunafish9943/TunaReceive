@@ -159,6 +159,18 @@ if ($going) {
 }
 if (!$stream.HasExited) { Stop-Process -Id $stream.Id -Force }
 
+# A controller, pretended by TunaReceive itself
+$env:TUNA_TEST_PAD = '1'
+$pad = Start-Process $exe -ArgumentList 'stream', '127.0.0.1', 'Desktop', '--resolution', '1280x720', '--fps', '30',
+    '--display-mode', 'windowed', '--video-codec', 'H.264', '--video-decoder', 'software', '--no-hdr' `
+    -PassThru -RedirectStandardError "$work\pad.txt" -RedirectStandardOutput "$work\pad.txt.out"
+$left = $pad.WaitForExit(60000)
+Remove-Item env:TUNA_TEST_PAD
+$pad_said = @((Said "$work\pad.txt") | Select-String 'Pad test:' | ForEach-Object { "$_" })
+$pad_said | Write-Host
+Check 'the controller does what it should' ($left -and $pad_said.Count -ge 13 -and !($pad_said -match 'FAIL'))
+if (!$left) { Picture 'pad'; Stop-Process -Id $pad.Id -Force }
+
 # The PC goes away in the middle of a stream
 $cut = Start-Process $exe -ArgumentList 'stream', '127.0.0.1', 'Desktop', '--resolution', '1280x720', '--fps', '30',
     '--display-mode', 'windowed', '--video-codec', 'H.264', '--video-decoder', 'software', '--no-hdr' `

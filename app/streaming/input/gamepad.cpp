@@ -95,6 +95,16 @@ void SdlInputHandler::releaseAllEmulatedMouseButtons()
     resetTouchState();
 }
 
+bool SdlInputHandler::holds(int buttons, short lsX) const
+{
+    for (const GamepadState& state : m_GamepadState) {
+        if (state.controller != nullptr) {
+            return state.buttons == buttons && qAbs(state.lsX - lsX) < 300;
+        }
+    }
+    return false;
+}
+
 void SdlInputHandler::letGoOfEverything()
 {
     raiseAllKeys();

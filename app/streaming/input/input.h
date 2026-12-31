@@ -207,6 +207,8 @@ public:
 
     /// Every key, button and stick up, as far as the PC is concerned.
     void letGoOfEverything();
+    /// For the tests: whether a controller holds just these buttons, with its left stick there.
+    bool holds(int buttons, short lsX) const;
 
     void raiseAllKeys();
 
