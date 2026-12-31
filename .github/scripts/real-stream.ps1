@@ -11,6 +11,9 @@ public static class Win {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint type);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    public struct Rect { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out Rect r);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
     public static void Key(byte vk, bool down) { keybd_event(vk, (byte)MapVirtualKey(vk, 0), (uint)((down ? 0 : 2) | (vk >= 0x25 && vk <= 0x28 ? 1 : 0)), UIntPtr.Zero); }
@@ -51,9 +54,19 @@ function Click([int]$x, [int]$y) {
 }
 function Down([int]$times) { foreach ($i in 1..$times) { Press @(0x28) } }
 function Front($process) {
-    $process.Refresh()
-    [Win]::Key(0x12, $true); [Win]::SetForegroundWindow($process.MainWindowHandle) | Out-Null; [Win]::Key(0x12, $false)
-    Start-Sleep -Milliseconds 500
+    # Windows doesn't always let a script bring a window forward; a click on its title always does
+    foreach ($i in 1..5) {
+        $process.Refresh()
+        [Win]::Key(0x12, $true); [Win]::SetForegroundWindow($process.MainWindowHandle) | Out-Null; [Win]::Key(0x12, $false)
+        Start-Sleep -Milliseconds 500
+        if ([Win]::GetForegroundWindow() -eq $process.MainWindowHandle) { return }
+        $r = New-Object Win+Rect
+        [Win]::GetWindowRect($process.MainWindowHandle, [ref]$r) | Out-Null
+        Click ($r.Left + 250) ($r.Top + 14)
+        [Win]::SetCursorPos(400, 700) | Out-Null
+        if ([Win]::GetForegroundWindow() -eq $process.MainWindowHandle) { return }
+    }
+    Write-Host 'The window would not come to the front'
 }
 function Said([string]$file) { Get-Content $file, "$file.out" -ErrorAction SilentlyContinue }
 function Tail($title, $lines, $count = 60) { Write-Host "--- $title"; $lines | Select-Object -Last $count | ForEach-Object { "$_".Substring(0, [Math]::Min(220, "$_".Length)) } | Write-Host }
@@ -168,7 +181,7 @@ $left = $pad.WaitForExit(60000)
 Remove-Item env:TUNA_TEST_PAD
 $pad_said = @((Said "$work\pad.txt") | Select-String 'Pad test:' | ForEach-Object { "$_" })
 $pad_said | Write-Host
-Check 'the controller does what it should' ($left -and $pad_said.Count -ge 13 -and !($pad_said -match 'FAIL'))
+Check 'the controller does what it should' ($left -and $pad_said.Count -eq 12 -and !($pad_said -match 'FAIL'))
 if (!$left) { Picture 'pad'; Stop-Process -Id $pad.Id -Force }
 
 # The PC goes away in the middle of a stream

@@ -18,7 +18,7 @@ This is an early version.
 - **Adjusts to the connection**: lowers the bitrate when the network struggles, and brings it back once it's clean.
 - **Connection test** that suggests a bitrate, **your week** of play, files sent from TunaStream, and putting the
   PC to sleep.
-- **TunaStream's nine colour themes**, following the PC or picked here.
+- **TunaStream's nine color themes**, following the PC or picked here.
 - Installs next to Moonlight and keeps its own settings and pairings.
 
 | During a stream | Keyboard | Controller |

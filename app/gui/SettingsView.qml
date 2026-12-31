@@ -113,7 +113,7 @@ Flickable {
 
                 Label {
                     width: parent.width
-                    text: qsTr("Colours")
+                    text: qsTr("Colors")
                     font.pointSize: 12
                     wrapMode: Text.Wrap
                 }
