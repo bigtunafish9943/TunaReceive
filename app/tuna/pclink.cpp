@@ -11,6 +11,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QMutex>
 #include <QPointer>
 #include <QReadLocker>
@@ -146,15 +147,8 @@ QString playTime(qint64 seconds)
     return minutes < 60 ? PcLink::tr("%1 min").arg(minutes) : PcLink::tr("%1 h %2 min").arg(minutes / 60).arg(minutes % 60);
 }
 
-QString milestone(const QString& id)
+const std::map<QString, const char*>& milestoneNames()
 {
-    if (id.startsWith("hours_")) {
-        const QString hours = id.mid(6);
-        return hours == "1" ? PcLink::tr("First hour played") : PcLink::tr("%1 hours played").arg(hours);
-    }
-    if (id.startsWith("streams_")) {
-        return PcLink::tr("%1 streams").arg(id.mid(8));
-    }
     static const std::map<QString, const char*> names = {
         {"first_stream", QT_TRANSLATE_NOOP("PcLink", "First stream")},
         {"first_4k", QT_TRANSLATE_NOOP("PcLink", "First 4K stream")},
@@ -171,6 +165,19 @@ QString milestone(const QString& id)
         {"variety_5", QT_TRANSLATE_NOOP("PcLink", "Five different games")},
         {"variety_10", QT_TRANSLATE_NOOP("PcLink", "Ten different games")},
     };
+    return names;
+}
+
+QString milestone(const QString& id)
+{
+    if (id.startsWith("hours_")) {
+        const QString hours = id.mid(6);
+        return hours == "1" ? PcLink::tr("First hour played") : PcLink::tr("%1 hours played").arg(hours);
+    }
+    if (id.startsWith("streams_")) {
+        return PcLink::tr("%1 streams").arg(id.mid(8));
+    }
+    const auto& names = milestoneNames();
     const auto it = names.find(id);
     return it != names.end() ? PcLink::tr(it->second) : id;
 }
@@ -359,6 +366,56 @@ QString PcLink::week(const QByteArray& answer)
     }
     if (!recent.isEmpty()) {
         text += "\n\n" + tr("Milestones this week") + recent;
+    }
+    return text;
+}
+
+void PcLink::askTrophies()
+{
+    ask([](NvHTTP& http) -> std::function<void(PcLink*)> {
+        QString text;
+        try {
+            text = trophies(get(http, "tuna/recap"));
+        } catch (const std::exception& e) {
+            text = isNotThere(e) ? tr("Trophies need a newer TunaStream on the PC.")
+                                 : tr("Your trophies couldn't be fetched. Check the PC is on and try again.");
+        }
+        return [text](PcLink* self) { emit self->trophiesReady(text); };
+    });
+}
+
+QString PcLink::trophies(const QByteArray& answer)
+{
+    const QJsonArray earned = QJsonDocument::fromJson(answer).object()["milestones"].toArray();
+    QString have, missing;
+    QStringList ids;
+    for (const QJsonValue& m : earned) {
+        const QString id = m["id"].toString();
+        ids.append(id);
+        have += QStringLiteral("\n• %1  (%2)").arg(milestone(id),
+                QLocale().toString(QDateTime::fromSecsSinceEpoch(m["at"].toInteger()).date(), QLocale::ShortFormat));
+    }
+    static const char* const all[] = {
+        "first_stream", "first_4k", "hours_1", "hours_10", "hours_25", "hours_50", "hours_100", "hours_250",
+        "hours_500", "hours_1000", "streams_10", "streams_50", "streams_100", "streams_500", "marathon",
+        "smooth_hour", "smooth_10", "full_rate_4k", "game_night", "phone_player", "night_owl", "early_bird",
+        "streak_3", "streak_7", "variety_5", "variety_10",
+    };
+    int toGet = 0;
+    for (const char* id : all) {
+        if (!ids.contains(QLatin1String(id))) {
+            // The next few; all of them would be a very long list
+            if (++toGet <= 6) {
+                missing += QStringLiteral("\n• ") + milestone(QString::fromLatin1(id));
+            }
+        }
+    }
+    if (toGet > 6) {
+        missing += QStringLiteral("\n") + tr("and %1 more").arg(toGet - 6);
+    }
+    QString text = have.isEmpty() ? tr("None yet. The first comes with your first stream.") : tr("Earned") + have;
+    if (!missing.isEmpty()) {
+        text += "\n\n" + tr("Still to earn") + missing;
     }
     return text;
 }

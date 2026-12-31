@@ -114,10 +114,13 @@ Picture 'games'
 Press @(0x28); Picture 'games-down'
 Press @(0x26); Picture 'games-up'
 Press @(0x0D); Start-Sleep 3; Picture 'week'
-Press @(0x0D); Press @(0x26); Picture 'desktop-button'
-Click 1002 61; Start-Sleep 1; Picture 'settings'
+Press @(0x0D); Press @(0x27); Press @(0x0D); Start-Sleep 7; Picture 'connection-test'
+Press @(0x1B); Press @(0x26); Picture 'desktop-button'
+Click 1002 61; Start-Sleep 5; Picture 'settings'
+[Win]::SetCursorPos(700, 700) | Out-Null
 Stop-Process -Id $app.Id -Force
-(Said "$work\app.txt") | Select-String 'Focus:' | ForEach-Object { "$_" } | Write-Host
+Tail 'the app' ((Said "$work\app.txt") | Where-Object { $_ -notmatch 'FFmpeg:|WoL|SDL ' }) 40
+[Win]::SetCursorPos(400, 700) | Out-Null
 $wrong = (Said "$work\app.txt") | Select-String -Pattern 'qrc:/gui.*(Error|is not|Unable|undefined|Cannot)'
 Check 'the screens have no complaints' (!$wrong)
 if ($wrong) { Tail 'complaints' $wrong }

@@ -160,6 +160,11 @@ CenteredGridView {
             pcDialog.title = qsTr("Your last seven days")
             pcDialog.open()
         }
+        function onTrophiesReady(text) {
+            pcDialog.text = text
+            pcDialog.title = qsTr("Trophies")
+            pcDialog.open()
+        }
         function onSpeedReady(mbps, pcSignal) {
             if (!testingDialog.visible) {
                 return
@@ -226,6 +231,10 @@ CenteredGridView {
 
     NavigableMenu {
         id: moreMenu
+        NavigableMenuItem {
+            text: qsTr("Trophies")
+            onTriggered: appModel.pc.askTrophies()
+        }
         NavigableMenuItem {
             text: qsTr("Repair the PC's virtual screen")
             onTriggered: repairDialog.open()

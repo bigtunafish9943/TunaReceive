@@ -37,6 +37,7 @@ public:
     Q_INVOKABLE void continueHere();
     Q_INVOKABLE void sleep();
     Q_INVOKABLE void askWeek();
+    Q_INVOKABLE void askTrophies();
     Q_INVOKABLE void sendLog();
     /// How fast the PC can send to this one; speedReady follows, or said when it couldn't be measured.
     Q_INVOKABLE void testConnection();
@@ -49,6 +50,7 @@ signals:
     void changed();
     void continueReady();
     void weekReady(const QString& text);
+    void trophiesReady(const QString& text);
     /// @param pcSignal the PC's own Wi-Fi signal, 0 to 100, or -1 when it's on a cable
     void speedReady(int mbps, int pcSignal);
     void said(const QString& text);
@@ -57,6 +59,7 @@ private:
     /// Runs the question off the main thread, then the answer's part on it, if this is still here.
     void ask(std::function<std::function<void(PcLink*)>(NvHTTP&)> question);
     static QString week(const QByteArray& answer);
+    static QString trophies(const QByteArray& answer);
 
     QSharedPointer<NvComputer> m_Computer;
     bool m_Tuna = false;
