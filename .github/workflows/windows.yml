@@ -52,7 +52,15 @@ jobs:
         shell: powershell
         run: ./.github/scripts/open-and-look.ps1 -Dir build/deploy-x64-release
 
+      - name: A real stream from TunaStream
+        shell: powershell
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.github/scripts/real-stream.ps1 -Dir build/deploy-x64-release
+
       - name: Keep the app
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: TunaReceive-Windows-x64
@@ -60,6 +68,7 @@ jobs:
           if-no-files-found: error
 
       - name: Keep the installer
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: TunaReceive-Windows-x64-installer

@@ -3,6 +3,8 @@ import QtQuick.Controls 2.5
 
 Dialog {
     modal: true
+    // Darker behind it, rather than Material's light haze
+    Overlay.modal: Rectangle { color: "#A0000814" }
     anchors.centerIn: Overlay.overlay
 
     onClosed: {
